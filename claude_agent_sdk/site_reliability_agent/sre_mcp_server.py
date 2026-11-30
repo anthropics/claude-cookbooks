@@ -2341,8 +2341,9 @@ async def run_shell_command(command: str) -> dict[str, Any]:
         # Security: Validate the executable and subcommand against an allowlist.
         # "docker-compose" is a single binary; "docker compose/ps/logs" are
         # subcommands of the "docker" binary.
+        allowed_compose_subs = {"up", "down", "ps", "logs", "restart", "build"}
         allowed_commands = {
-            "docker-compose": {"up", "down", "ps", "logs", "restart", "build"},
+            "docker-compose": allowed_compose_subs,
             "docker": {"compose", "ps", "logs"},
         }
 
@@ -2362,10 +2363,21 @@ async def run_shell_command(command: str) -> dict[str, Any]:
                 "isError": True,
             }
 
-        allowed_subs = allowed_commands[executable]
-        if allowed_subs is not None:
-            subcommand = args[1] if len(args) > 1 else ""
-            if subcommand not in allowed_subs:
+        def _extract_compose_subcommand(token_list: list[str]) -> str:
+            idx = 0
+            while idx < len(token_list):
+                tok = token_list[idx]
+                if tok in ("-f", "--file", "-p", "--project-name", "--project-directory", "--env-file"):
+                    idx += 2
+                elif tok.startswith("-"):
+                    idx += 1
+                else:
+                    return tok
+            return ""
+
+        if executable == "docker-compose":
+            subcommand = _extract_compose_subcommand(args[1:])
+            if subcommand not in allowed_compose_subs:
                 return {
                     "content": [
                         {
@@ -2374,12 +2386,46 @@ async def run_shell_command(command: str) -> dict[str, Any]:
                                 f"Error: '{executable}"
                                 f" {subcommand}' is not"
                                 " allowed. Allowed: "
-                                f"{', '.join(sorted(allowed_subs))}"
+                                f"{', '.join(sorted(allowed_compose_subs))}"
                             ),
                         }
                     ],
                     "isError": True,
                 }
+        elif executable == "docker":
+            subcommand = args[1] if len(args) > 1 else ""
+            if subcommand not in allowed_commands["docker"]:
+                return {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": (
+                                f"Error: '{executable}"
+                                f" {subcommand}' is not"
+                                " allowed. Allowed: "
+                                f"{', '.join(sorted(allowed_commands['docker']))}"
+                            ),
+                        }
+                    ],
+                    "isError": True,
+                }
+            if subcommand == "compose":
+                compose_sub = _extract_compose_subcommand(args[2:])
+                if compose_sub not in allowed_compose_subs:
+                    return {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": (
+                                    f"Error: 'docker compose"
+                                    f" {compose_sub}' is not"
+                                    " allowed. Allowed: "
+                                    f"{', '.join(sorted(allowed_compose_subs))}"
+                                ),
+                            }
+                        ],
+                        "isError": True,
+                    }
 
         # Run using exec (no shell) to prevent injection via metacharacters
         process = await asyncio.create_subprocess_exec(
