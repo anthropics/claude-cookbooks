@@ -20,9 +20,8 @@ def evaluate_retrieval(retrieved_links, correct_links):
 
 
 def get_assert(output: str, context) -> bool | float | dict[str, Any]:
-    correct_chunks = context["vars"]["correct_chunks"]
-
     try:
+        correct_chunks = context["vars"]["correct_chunks"]
         precision, recall, mrr, f1 = evaluate_retrieval(output, correct_chunks)
         metrics: dict[str, float] = {}
         metrics["precision"] = precision
@@ -61,34 +60,18 @@ def get_assert(output: str, context) -> bool | float | dict[str, Any]:
             ],
         }
     except Exception as e:
+        reason = f"Unexpected error: {e}"
         return {
-            "pass": False,  # if f1 > 0.3 we will pass, otherwise fail
-            "score": f1,
-            "reason": f"Unexpected error: {str(e)}",
+            "pass": False,
+            "score": 0,
+            "reason": reason,
             "componentResults": [
                 {
                     "pass": False,
-                    "score": mrr,
-                    "reason": f"Unexpected error: {str(e)}",
-                    "named_scores": {"MRR": mrr},
-                },
-                {
-                    "pass": False,
-                    "score": precision,
-                    "reason": f"Unexpected error: {str(e)}",
-                    "named_scores": {"Precision": precision},
-                },
-                {
-                    "pass": False,
-                    "score": recall,
-                    "reason": f"Unexpected error: {str(e)}",
-                    "named_scores": {"Recall": recall},
-                },
-                {
-                    "pass": False,
-                    "score": f1,
-                    "reason": f"Unexpected error: {str(e)}",
-                    "named_scores": {"F1": f1},
-                },
+                    "score": 0,
+                    "reason": reason,
+                    "named_scores": {metric: 0},
+                }
+                for metric in ("MRR", "Precision", "Recall", "F1")
             ],
         }
