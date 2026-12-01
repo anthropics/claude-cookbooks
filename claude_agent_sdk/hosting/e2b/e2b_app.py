@@ -88,6 +88,7 @@ def deploy() -> None:
             pass
         time.sleep(1)
     else:
+        sandbox.kill()
         raise RuntimeError(f"server did not answer {url}/health")
 
     print(f"sandbox: {sandbox.sandbox_id}")
@@ -106,5 +107,6 @@ def deploy() -> None:
 
 
 if __name__ == "__main__":
+    os.environ["ANTHROPIC_API_KEY"]  # fail before the build, not after it
     build()
     deploy()

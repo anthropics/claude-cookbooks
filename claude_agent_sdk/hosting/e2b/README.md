@@ -37,15 +37,24 @@ Two differences from the Docker image:
 
 ## Talk to it
 
-The deploy script prints a `url:` and a `token:` line. The URL is public, so
-the server requires the bearer token on the messages endpoint (only `/health`
-is open):
+The deploy script prints a `url:` and a `token:` line; set `E2B_URL` and
+`E2B_TOKEN` from them. The URL is public, so the server requires the bearer
+token on the messages endpoint (only `/health` is open):
 
 ```bash
 curl -N -X POST "$E2B_URL/sessions/demo-1/messages" \
   -H "Authorization: Bearer $E2B_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"prompt":"What are the latest AI agent trends?"}'
+```
+
+A follow-up to the same `session_id` resumes the conversation:
+
+```bash
+curl -N -X POST "$E2B_URL/sessions/demo-1/messages" \
+  -H "Authorization: Bearer $E2B_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Tell me more about the second one."}'
 ```
 
 ## Persistence
@@ -67,4 +76,4 @@ here) expires; it does not probe `GET /health`. Point your own monitoring at
 python hosting/e2b/teardown.py
 ```
 
-Kills this app's sandboxes and deletes the template.
+Kills this app's sandboxes and deletes the template, so nothing is left running.
