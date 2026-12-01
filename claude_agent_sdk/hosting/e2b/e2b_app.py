@@ -75,14 +75,13 @@ def deploy() -> None:
     )
     # The image runs as root under Docker (CLAUDE_CONFIG_DIR=/data is root-owned),
     # so run the server as root too. cwd must match the Dockerfile WORKDIR.
-    sandbox.commands.run(
-        "./hosting/entrypoint.sh serve", background=True, cwd="/app", user="root"
-    )
+    sandbox.commands.run("./hosting/entrypoint.sh serve", background=True, cwd="/app", user="root")
     url = f"https://{sandbox.get_host(8000)}"
 
     for _ in range(60):
         try:
-            with urllib.request.urlopen(f"{url}/health", timeout=5) as resp:
+            # The URL is always https://, built from the sandbox host above.
+            with urllib.request.urlopen(f"{url}/health", timeout=5) as resp:  # noqa: S310
                 if resp.status == 200:
                     break
         except OSError:
