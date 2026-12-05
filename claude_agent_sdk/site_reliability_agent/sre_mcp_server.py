@@ -2370,6 +2370,7 @@ async def run_shell_command(command: str) -> dict[str, Any]:
             "--context",
         }
         short_value_flags = ("-f", "-p", "-c")
+        boolean_flags = {"--compatibility", "--dry-run", "--all-resources"}
 
         def _validate_config_path(flag: str, value: str) -> str | None:
             if not value:
@@ -2391,16 +2392,16 @@ async def run_shell_command(command: str) -> dict[str, Any]:
             idx = 0
             while idx < len(token_list):
                 tok = token_list[idx]
-                if "=" in tok and tok.startswith("-"):
+                if "=" in tok and tok.startswith("--"):
                     flag, _, val = tok.partition("=")
+                    if flag not in value_flags:
+                        return "", f"Error: Unsupported compose flag: {flag}"
                     if flag in path_flags:
                         err = _validate_config_path(flag, val)
                         if err:
                             return "", err
-                    if flag in value_flags or flag.startswith("--"):
-                        idx += 1
-                        continue
-                    return "", f"Error: Unsupported flag syntax: {tok}"
+                    idx += 1
+                    continue
                 if tok in value_flags:
                     if idx + 1 >= len(token_list):
                         return "", f"Error: Flag {tok} requires a value."
@@ -2421,8 +2422,10 @@ async def run_shell_command(command: str) -> dict[str, Any]:
                         if err:
                             return "", err
                     idx += 1
-                elif tok.startswith("-"):
+                elif tok in boolean_flags:
                     idx += 1
+                elif tok.startswith("-"):
+                    return "", f"Error: Unsupported compose flag: {tok}"
                 else:
                     return tok, None
             return "", None
