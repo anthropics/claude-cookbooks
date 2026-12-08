@@ -182,6 +182,16 @@ Turn recurring review toil into an unattended job you control. Build a read-only
 - **Schema-Validated Continuity:** the follow-up's `output_format` schema requires the reply to echo the previous review's id and finding ids, so the resume link is a field you can assert on
 - **Typed Failure Path and Greppable Output:** the `VERDICT:` line prints from the structured reply's own field, the completion line prints only after verified success, and a narrow `ResultError` catch makes a bound-exceeded run exit non-zero with `REVIEW-RUN-INCOMPLETE`
 
+### [Unblocking code review with the Claude Agent SDK](pr_review_crew/pr_review_crew.ipynb)
+
+Put a team of agents on a pull request. One agent finds bugs, a fresh one proves each with a failing test, and a patcher fixes each proven bug. Code, not an agent, decides every proof and every fix. The notebook follows one pull request through the three steps. [Unblocking Code Review with Claude Managed Agents](../managed_agents/CMA_review_pull_requests.ipynb) builds the same steps on Managed Agents, and the full app, with triage, a skeptic, review, repair and a GitHub Actions workflow, is [pr-review-crew](https://github.com/anthropics/claude-quickstarts/tree/main/pr-review-crew) in claude-quickstarts. [Build a Scheduled Repository Reviewer](scheduled_repository_reviewer/scheduled_repository_reviewer.ipynb) is its counterpart: one read-only agent reviews a whole repository on a schedule, where this team reviews each pull request and writes fixes.
+
+**Key Concepts:**
+- **One bug hunting agent with two copies of the code:** it runs the same input on the pull request's code and on the code from before it
+- **Proof decided by code:** a fresh session writes the failing tests, our code runs each twice on both versions, and a rule in code makes the call
+- **Hooks, auto mode and a jail:** a `PreToolUse` hook refuses reads outside the session's folders and edits to tests, auto mode reviews the riskier calls, and a shell prefix runs every command in a bubblewrap jail with no network and no API key, the same jail our own test runs use
+- **Fixes checked by code:** a fix stands only if its proving test passes, no other test breaks, no protected file changed and the patch changes something
+
 ## Background
 ### The Evolution of Claude Agent SDK
 
