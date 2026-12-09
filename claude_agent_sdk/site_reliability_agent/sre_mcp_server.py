@@ -2341,45 +2341,123 @@ async def run_shell_command(command: str) -> dict[str, Any]:
         # Security: Validate the executable and subcommand against an allowlist.
         # "docker-compose" is a single binary; "docker compose/ps/logs" are
         # subcommands of the "docker" binary.
+        allowed_compose_subs = {"up", "down", "ps", "logs", "restart", "build"}
         allowed_commands = {
-            "docker-compose": {"up", "down", "ps", "logs", "restart", "build"},
+            "docker-compose": allowed_compose_subs,
             "docker": {"compose", "ps", "logs"},
         }
 
         executable = args[0]
-        if executable not in allowed_commands:
-            return {
-                "content": [
-                    {
-                        "type": "text",
-                        "text": (
-                            "Error: Only docker/docker-compose"
-                            " commands are allowed."
-                            f" Got: {executable}"
-                        ),
-                    }
-                ],
-                "isError": True,
-            }
+        def _deny(msg: str) -> dict[str, Any]:
+            return {"content": [{"type": "text", "text": msg}], "isError": True}
 
-        allowed_subs = allowed_commands[executable]
-        if allowed_subs is not None:
+        if executable not in allowed_commands:
+            return _deny(
+                "Error: Only docker/docker-compose"
+                f" commands are allowed. Got: {executable}"
+            )
+
+        allowed_config_root = (PROJECT_ROOT / "config").resolve()
+        path_flags = {"-f", "--file", "--env-file", "--project-directory"}
+        value_flags = path_flags | {
+            "-p",
+            "--project-name",
+            "--profile",
+            "--ansi",
+            "--progress",
+            "--parallel",
+            "-c",
+            "--context",
+        }
+        short_value_flags = ("-f", "-p", "-c")
+        boolean_flags = {"--compatibility", "--dry-run", "--all-resources"}
+
+        def _validate_config_path(flag: str, value: str) -> str | None:
+            if not value:
+                return f"Error: {flag} requires a path inside config/ directory."
+            try:
+                resolved = Path(PROJECT_ROOT, value).resolve()
+            except (OSError, RuntimeError, ValueError) as exc:
+                return f"Error: Invalid path for {flag}: {exc}"
+            if not resolved.is_relative_to(allowed_config_root):
+                return (
+                    f"Error: {flag} path must be inside config/ directory."
+                    f" Got: {value}"
+                )
+            return None
+
+        def _extract_compose_subcommand(
+            token_list: list[str],
+        ) -> tuple[str, str | None]:
+            idx = 0
+            while idx < len(token_list):
+                tok = token_list[idx]
+                if "=" in tok and tok.startswith("--"):
+                    flag, _, val = tok.partition("=")
+                    if flag not in value_flags:
+                        return "", f"Error: Unsupported compose flag: {flag}"
+                    if flag in path_flags:
+                        err = _validate_config_path(flag, val)
+                        if err:
+                            return "", err
+                    idx += 1
+                    continue
+                if tok in value_flags:
+                    if idx + 1 >= len(token_list):
+                        return "", f"Error: Flag {tok} requires a value."
+                    val = token_list[idx + 1]
+                    if tok in path_flags:
+                        err = _validate_config_path(tok, val)
+                        if err:
+                            return "", err
+                    idx += 2
+                elif (
+                    not tok.startswith("--")
+                    and tok.startswith(short_value_flags)
+                    and len(tok) > 2
+                ):
+                    flag, val = tok[:2], tok[2:]
+                    if flag in path_flags:
+                        err = _validate_config_path(flag, val)
+                        if err:
+                            return "", err
+                    idx += 1
+                elif tok in boolean_flags:
+                    idx += 1
+                elif tok.startswith("-"):
+                    return "", f"Error: Unsupported compose flag: {tok}"
+                else:
+                    return tok, None
+            return "", None
+
+        if executable == "docker-compose":
+            subcommand, err = _extract_compose_subcommand(args[1:])
+            if err:
+                return _deny(err)
+            if subcommand not in allowed_compose_subs:
+                return _deny(
+                    f"Error: '{executable}"
+                    f" {subcommand}' is not allowed."
+                    f" Allowed: {', '.join(sorted(allowed_compose_subs))}"
+                )
+        elif executable == "docker":
             subcommand = args[1] if len(args) > 1 else ""
-            if subcommand not in allowed_subs:
-                return {
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": (
-                                f"Error: '{executable}"
-                                f" {subcommand}' is not"
-                                " allowed. Allowed: "
-                                f"{', '.join(sorted(allowed_subs))}"
-                            ),
-                        }
-                    ],
-                    "isError": True,
-                }
+            if subcommand not in allowed_commands["docker"]:
+                return _deny(
+                    f"Error: '{executable}"
+                    f" {subcommand}' is not allowed."
+                    f" Allowed: {', '.join(sorted(allowed_commands['docker']))}"
+                )
+            if subcommand == "compose":
+                compose_sub, err = _extract_compose_subcommand(args[2:])
+                if err:
+                    return _deny(err)
+                if compose_sub not in allowed_compose_subs:
+                    return _deny(
+                        f"Error: 'docker compose"
+                        f" {compose_sub}' is not allowed."
+                        f" Allowed: {', '.join(sorted(allowed_compose_subs))}"
+                    )
 
         # Run using exec (no shell) to prevent injection via metacharacters
         process = await asyncio.create_subprocess_exec(
