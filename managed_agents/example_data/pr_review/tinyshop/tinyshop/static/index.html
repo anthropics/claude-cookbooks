@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tinyshop</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 1rem auto; padding: 0 1rem; }
+  table { border-collapse: collapse; margin: .5rem 0; }
+  th, td { padding: .2rem .6rem; text-align: left; }
+  .num { text-align: right; }
+  #message { color: #a40000; }
+  form, .row { margin: .5rem 0; }
+</style>
+</head>
+<body aria-busy="true">
+<h1>tinyshop</h1>
+<label for="user">Signed in as</label> <select id="user"></select>
+<p id="message" role="alert"></p>
+<p id="notice" role="status"></p>
+
+<section aria-labelledby="catalog-title">
+  <h2 id="catalog-title">Catalog</h2>
+  <table aria-labelledby="catalog-title">
+    <thead><tr><th>Product</th><th class="num">Price</th><th class="num">In stock</th></tr></thead>
+    <tbody id="catalog"></tbody>
+  </table>
+</section>
+
+<section aria-labelledby="order-title">
+  <h2 id="order-title">Order</h2>
+  <div class="row"><button id="new-order">Start a new order</button></div>
+  <p id="order-status">No order open.</p>
+  <form id="add-line">
+    <label for="sku">Product</label> <select id="sku"></select>
+    <label for="quantity">Quantity</label> <input id="quantity" type="number" min="1" value="1" required>
+    <button>Add to order</button>
+  </form>
+  <table aria-label="Order lines">
+    <thead><tr><th>Product</th><th class="num">Quantity</th><th class="num">Unit price</th><th class="num">Line total</th></tr></thead>
+    <tbody id="lines"></tbody>
+    <tfoot id="totals"></tfoot>
+  </table>
+  <form id="coupon-form">
+    <label for="coupon">Coupon code</label> <input id="coupon">
+    <button>Apply coupon</button>
+  </form>
+  <div class="row"><button id="pay">Pay</button> <button id="cancel">Cancel order</button></div>
+</section>
+
+<section aria-labelledby="mine-title">
+  <h2 id="mine-title">Your orders</h2>
+  <table aria-labelledby="mine-title">
+    <thead><tr><th>Order</th><th>Status</th><th class="num">Total</th><th></th></tr></thead>
+    <tbody id="my-orders"></tbody>
+  </table>
+  <div class="row"><button id="prev-page">Previous page</button> <button id="next-page">Next page</button></div>
+</section>
+
+<section id="staff" aria-labelledby="staff-title" hidden>
+  <h2 id="staff-title">Staff</h2>
+  <form id="refund-form">
+    <label for="refund-order">Order to refund</label> <input id="refund-order">
+    <label for="refund-amount">Amount in euros</label> <input id="refund-amount" inputmode="decimal">
+    <label for="refund-reason">Reason</label> <input id="refund-reason">
+    <button>Refund</button>
+  </form>
+  <form id="ship-form">
+    <label for="ship-ids">Orders to ship, comma separated</label> <input id="ship-ids">
+    <button>Ship</button>
+  </form>
+  <div class="row"><button id="export">Export orders</button></div>
+  <pre id="export-out" aria-label="Exported orders"></pre>
+</section>
+<script src="/app.js"></script>
+</body>
+</html>

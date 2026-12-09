@@ -1,0 +1,12 @@
+# ruff for this folder: the repository's rules, with tinyshop left out. tinyshop is the sample
+# shop that the agents review, and the demo pull request's patch applies to it as it stands.
+extend = "../../../pyproject.toml"
+force-exclude = true
+extend-exclude = ["tinyshop"]
+
+# CI passes file paths to ruff, and only these per-command excludes apply to named files.
+[lint]
+exclude = ["tinyshop/*"]
+
+[format]
+exclude = ["tinyshop/*"]

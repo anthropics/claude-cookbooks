@@ -1014,3 +1014,26 @@
   categories:
   - Claude Managed Agents
   - Agent Patterns
+- title: Unblocking Code Review with the Claude Agent SDK
+  description: Build a team of agents that reviews every pull request before it takes
+    up your engineers' scarcest resource, their attention. Each bug must be proven
+    before an agent writes a fix, so reviewers can focus on the problems that cost
+    them the most time and cause the biggest headaches. This notebook builds the team
+    on the Claude Agent SDK.
+  path: claude_agent_sdk/pr_review_crew/pr_review_crew.ipynb
+  authors:
+  - omeedmariani
+  date: '2026-11-21'
+  categories:
+  - Claude Agent SDK
+  - Agent Patterns
+- title: Unblocking Code Review with Claude Managed Agents
+  description: Find, prove and fix a pull request's bugs on Claude Managed Agents, with a custom
+    tool your code answers deciding each proof.
+  path: managed_agents/CMA_review_pull_requests.ipynb
+  authors:
+  - omeedmariani
+  date: '2026-12-07'
+  categories:
+  - Claude Managed Agents
+  - Agent Patterns
