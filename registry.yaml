@@ -1014,3 +1014,13 @@
   categories:
   - Claude Managed Agents
   - Agent Patterns
+- title: Iterative Handwritten Math Verification with Vision and MCP Image Tools
+  description: Verify multi-page handwritten derivations with first-error Socratic
+    hints and a stateful MCP image delta loop that re-reads only modified pages.
+  path: multimodal/handwritten_math_verification_with_mcp.ipynb
+  authors:
+  - BradleyBrewington
+  date: '2026-12-09'
+  categories:
+  - Multimodal
+  - Tools
