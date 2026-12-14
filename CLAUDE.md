@@ -64,13 +64,13 @@ style: lint/format
 3. **Models:** Use current Claude models. Check platform.claude.com/docs for latest versions.
    - Opus: `claude-opus-5-5`
    - Sonnet: `claude-sonnet-5-5`
-   - Fable: `claude-fable-5-1`
+   - Fable: `claude-fable-5-2`
    - Haiku: `claude-haiku-5-5`
    - **Never use dated model IDs** (e.g., `claude-sonnet-4-5-20250929`). Always use the non-dated alias.
    - **Bedrock model IDs** follow a different format. Use the base Bedrock model ID from the docs:
      - Opus 5.5: `anthropic.claude-opus-5-5`
      - Sonnet 5.5: `anthropic.claude-sonnet-5-5`
-     - Fable 5.1: `anthropic.claude-fable-5-1`
+     - Fable 5.2: `anthropic.claude-fable-5-2` (served only on `bedrock-runtime`; takes only the `global.` or `us.` prefix)
      - Haiku 5.5: `anthropic.claude-haiku-5-5`
      - Prepend `global.` for global endpoints (recommended): `global.anthropic.claude-opus-5-5`
      - Note: these are the IDs for Bedrock's Messages-API endpoint. Integrations that only go through InvokeModel (for example `boto3` `invoke_model`, or fine-tuning jobs) use the dated form instead, e.g. `anthropic.claude-haiku-4-5-20251001-v1:0`.
