@@ -32,8 +32,8 @@ Thank you for your interest in contributing to the Claude Cookbooks! This guide 
    # Create virtual environment and install dependencies
    uv sync --all-extras
    
-   # Or with pip:
-   pip install -e ".[dev]"
+   # Or with pip 25.1 or newer:
+   python -m pip install -e . --group dev
    ```
 
 4. **Install pre-commit hooks**:
