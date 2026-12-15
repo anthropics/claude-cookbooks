@@ -1037,3 +1037,15 @@
   categories:
   - Claude Managed Agents
   - Agent Patterns
+- title: Cost-saving model cascades with code execution as the escalation signal
+  description: Haiku answers numerical questions by writing Python; programs that
+    crash or return no number escalate to Sonnet. Includes a hash-chained audit log
+    of every routing decision and a cost and accuracy comparison.
+  path: skills/code_execution_cascade.ipynb
+  authors:
+  - bijothomas12-cell
+  - josheet
+  date: '2026-12-10'
+  categories:
+  - Agent Patterns
+  - Observability
