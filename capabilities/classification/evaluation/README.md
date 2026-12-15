@@ -52,6 +52,6 @@ If you would like to increase the concurrency of the requests (default = 4), run
 
 When the evaluation is complete the terminal will print the results for each row in the dataset.
 
-You can now go back to `guide.ipynb` to analyze the results!
+The rerun CSV is saved to `../data/tmp_rerun_results.csv`. The analysis in `guide.ipynb` reads the recorded temperature sweep from `data/results.csv`.
 
 

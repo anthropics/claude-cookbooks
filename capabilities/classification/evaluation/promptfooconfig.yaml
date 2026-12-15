@@ -57,4 +57,4 @@ defaultTest:
 
 tests: dataset.csv
 
-outputPath: ../data/results.csv
+outputPath: ../data/tmp_rerun_results.csv
