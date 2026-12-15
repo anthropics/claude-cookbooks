@@ -190,7 +190,7 @@ def grade_browsecomp(
     question: dict[str, str],
     response_text: str,
 ) -> dict[str, Any]:
-    """Score a BrowseComp response: accuracy = 1 iff the grader returns 'A'."""
+    """Score an exact A/B/C grade. Malformed or missing grades yield None and zero accuracy."""
     extracted = extract_result_tag(response_text) or response_text
     msg = client.messages.create(
         model=grader_model,
@@ -206,8 +206,10 @@ def grade_browsecomp(
             }
         ],
     )
-    letter_match = re.search(r"\b([ABC])\b", _first_text(msg))
-    letter = letter_match.group(1) if letter_match else None
+    grader_text = "".join(
+        block.text for block in msg.content if isinstance(block, anthropic.types.TextBlock)
+    ).strip()
+    letter = grader_text if grader_text in {"A", "B", "C"} else None
     return {
         "example_id": question["example_id"],
         "extracted_answer": extracted,
