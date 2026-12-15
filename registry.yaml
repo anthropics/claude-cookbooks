@@ -1037,3 +1037,14 @@
   categories:
   - Claude Managed Agents
   - Agent Patterns
+- title: Changing legacy code safely with characterization tests
+  description: Have Claude pin what legacy code does today with characterization tests,
+    prove those tests catch bugs with mutation testing, strengthen the gaps, then refactor
+    behind the verified safety net. Uses a sample mobile checkout module.
+  path: coding/legacy_code_safety_net.ipynb
+  authors:
+  - edwinmartinlobo
+  date: '2026-12-14'
+  categories:
+  - Evals
+  - Agent Patterns
