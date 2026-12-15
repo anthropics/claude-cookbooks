@@ -43,4 +43,4 @@ class InferenceAdapter:
 
         except ClientError as e:
             print(f"An error occurred: {e}")
-            yield None
+            raise
