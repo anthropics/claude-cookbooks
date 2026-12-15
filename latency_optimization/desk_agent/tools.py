@@ -124,7 +124,7 @@ def render_row(r):
 
 
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}$")
-_STATE = re.compile(r",\s*[A-Z]{2}\.?$")
+_STATE = re.compile(r",\s*[A-Za-z]{2}\.?$")
 
 
 def _err(msg):
