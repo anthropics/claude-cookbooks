@@ -30,7 +30,7 @@ def has_anthropic_credentials() -> bool:
 
 
 # The newest model in each family. Everything older maps to one of these.
-LATEST_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-haiku-5-5"}
+LATEST_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-haiku-5-5"}
 
 # Still served by the API, but a newer model exists in the same family -> warning (auto-fixable).
 SUPERSEDED_MODELS: dict[str, str] = {
@@ -45,7 +45,8 @@ SUPERSEDED_MODELS: dict[str, str] = {
     "claude-sonnet-5": "claude-sonnet-5-5",
     "claude-sonnet-4-6": "claude-sonnet-5-5",
     # Fable family
-    "claude-fable-5": "claude-fable-5-1",
+    "claude-fable-5-1": "claude-fable-5-2",
+    "claude-fable-5": "claude-fable-5-2",
     # Haiku family
     "claude-haiku-4-5-20251001": "claude-haiku-5-5",
     "claude-haiku-4-5": "claude-haiku-5-5",
