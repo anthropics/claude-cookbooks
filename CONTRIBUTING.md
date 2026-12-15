@@ -92,7 +92,7 @@ These commands use the exact same validation logic as our CI pipeline, helping y
 2. **Test notebook execution** (optional, requires API key):
    ```bash
    uv run jupyter nbconvert --to notebook \
-     --execute skills/classification/guide.ipynb \
+     --execute capabilities/classification/guide.ipynb \
      --ExecutePreprocessor.kernel_name=python3 \
      --output test_output.ipynb
    ```
