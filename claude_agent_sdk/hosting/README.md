@@ -67,6 +67,7 @@ hosting/
   docker/              ← Tier 1: local Docker / docker-compose
   modal/               ← Tier 2: Modal Sandbox
   kubernetes/          ← Tier 3: pod-per-session on your own k8s cluster
+  e2b/                 ← Porting example: E2B sandbox template (see the notebook appendix)
 ```
 
 ## Build
