@@ -5,7 +5,7 @@ To use Promptfoo you will need to have node.js & npm installed on your system. F
 
 You can install promptfoo using npm or run it directly using npx. In this guide we will use npx.  
 
-*Note: For this example you will not need to run `npx promptfoo@latest init` there is already an initialized `promptfooconfig.yaml` file in this directory*  
+You can skip `promptfoo init`. This directory already includes a [retrieval configuration](./promptfooconfig_retrieval.yaml) and an [end-to-end configuration](./promptfooconfig_end_to_end.yaml).
 
 See the official docs [here](https://www.promptfoo.dev/docs/getting-started)  
 
@@ -22,7 +22,7 @@ The evaluation is orchestrated by the `promptfooconfig...` `.yaml` files. In our
     - Instead of using a standard LLM provider, we wrote custom providers for each retrieval method found in `guide.ipynb`
 - Tests
     - We will use the same data that was used in `guide.ipynb`. We split it into `end_to_end_dataset.csv` and `retrieval_dataset.csv` and added an `__expected` column to each dataset which allows us to automatically run assertions for each row
-    - You can find our retrieval evaluation logic in `eval_end_to_end.py`
+    - See [eval_retrieval.py](./eval_retrieval.py) for how retrieved chunks are scored.
 
 ### End to End Evaluations
 
