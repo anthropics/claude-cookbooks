@@ -79,10 +79,10 @@ def get_assert(output: str, context, threshold=0.5) -> bool | float | dict[str, 
     input = context["vars"]["input"]
     score, evaluation = llm_eval(output, input)
 
-    # 4 different dimensions we measure performance on
-    normalized_score = score / 4
+    # score is already the mean of the four 1 to 5 marks; map it onto 0 to 1
+    normalized_score = (score - 1) / 4
 
     if normalized_score >= threshold:
-        return {"pass": True, "score": score, "reason": evaluation}
+        return {"pass": True, "score": normalized_score, "reason": evaluation}
     else:
-        return {"pass": False, "score": score, "reason": evaluation}
+        return {"pass": False, "score": normalized_score, "reason": evaluation}
