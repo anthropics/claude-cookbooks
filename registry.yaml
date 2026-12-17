@@ -1037,3 +1037,13 @@
   categories:
   - Claude Managed Agents
   - Agent Patterns
+- title: Wake instead of polling (AgentCoffeeBreak)
+  description: Delegate timers and page watches to an external wake/watch
+    service so a Claude agent can end its turn and resume from the
+    delivered result instead of holding the session open and polling.
+  path: third_party/AgentCoffeeBreak/wake_instead_of_polling.ipynb
+  authors:
+  - AgentCoffeeBreak
+  date: '2026-12-17'
+  categories:
+  - Integrations
