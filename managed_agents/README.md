@@ -30,6 +30,25 @@ record and audit backbone.
   the agent investigates and opens a PR, then pauses for human
   approval before merging. You'll wire the alert webhook, attach a
   Skill and custom tools, and review the full run in the Console.
+- **[CMA_agent_security_review.ipynb](CMA_agent_security_review.ipynb)**
+  builds a review system for finished agent sessions. You'll describe
+  each agent's limits, turn Managed Agents, Messages API or Agent SDK
+  logs into transcripts, have Claude review each session in a dynamic workflow,
+  and get a ranked report with quoted evidence.
+- **[CMA_dreaming_with_a_dynamic_workflow.ipynb](CMA_dreaming_with_a_dynamic_workflow.ipynb)**
+  builds a small working dream. You'll export an agent's finished
+  sessions as transcripts, have a dynamic workflow distill them into a
+  wiki-style memory store that future sessions mount read-only, and
+  run it every night from cron.
+- **[CMA_review_pull_requests.ipynb](CMA_review_pull_requests.ipynb)**
+  finds, proves and fixes the bugs in a pull request. You'll give each
+  step its own agent with only the built-in tools it needs, mount both
+  versions of the code as session resources, cap each session with a
+  budget, and prove each bug through a custom tool that your code
+  answers with a clean test run. The Agent SDK version is
+  [pr_review_crew.ipynb](../claude_agent_sdk/pr_review_crew/pr_review_crew.ipynb),
+  and the full app is in
+  [claude-quickstarts](https://github.com/anthropics/claude-quickstarts/tree/main/pr-review-crew).
 
 ## Guided tutorials
 
