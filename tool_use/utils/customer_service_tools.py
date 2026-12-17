@@ -63,7 +63,14 @@ def get_next_ticket() -> str:
     Get the next unprocessed ticket from the queue.
     Returns ticket details as JSON string.
     """
-    global _queue_index
+    global _queue_index, _current_tickets
+
+    # Retire completed tickets at the queue boundary so a later ticket cannot edit them.
+    _current_tickets = {
+        key: ticket
+        for key, ticket in _current_tickets.items()
+        if ticket.status != TicketStatus.RESOLVED
+    }
 
     if _queue_index >= len(_ticket_queue):
         return json.dumps(
