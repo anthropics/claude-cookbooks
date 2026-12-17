@@ -310,6 +310,8 @@ def transcript_files(folder):
     for p in sorted(Path(folder).iterdir()):
         if p.is_dir():
             skipped.append((p.name, "a folder"))
+        elif not p.is_file():
+            skipped.append((p.name, "not a regular file"))
         elif p.suffix.lower() not in TRANSCRIPT_SUFFIXES:
             skipped.append((p.name, f"not one of {' '.join(sorted(TRANSCRIPT_SUFFIXES))}"))
         elif not SAFE_NAME.fullmatch(p.name):
