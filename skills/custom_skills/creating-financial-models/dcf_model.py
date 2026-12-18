@@ -370,38 +370,44 @@ class DCFModel:
         """
         results = np.zeros((len(range1), len(range2)))
 
-        # Store original values
+        # Store original values, including the computed state that each
+        # scenario overwrites, so the model is left as it was found.
         orig_wacc = self.wacc_components.get("wacc", 0.10)
         orig_growth = self.assumptions.get("terminal_growth", 0.03)
         orig_margin = self.assumptions.get("ebitda_margin", [0.20] * 5)
+        orig_projections = self.projections
+        orig_results = self.valuation_results
 
-        for i, val1 in enumerate(range1):
-            for j, val2 in enumerate(range2):
-                # Update first variable
-                if variable1 == "wacc":
-                    self.wacc_components["wacc"] = val1
-                elif variable1 == "growth":
-                    self.assumptions["terminal_growth"] = val1
-                elif variable1 == "margin":
-                    self.assumptions["ebitda_margin"] = [val1] * len(orig_margin)
+        try:
+            for i, val1 in enumerate(range1):
+                for j, val2 in enumerate(range2):
+                    # Update first variable
+                    if variable1 == "wacc":
+                        self.wacc_components["wacc"] = val1
+                    elif variable1 == "growth":
+                        self.assumptions["terminal_growth"] = val1
+                    elif variable1 == "margin":
+                        self.assumptions["ebitda_margin"] = [val1] * len(orig_margin)
 
-                # Update second variable
-                if variable2 == "wacc":
-                    self.wacc_components["wacc"] = val2
-                elif variable2 == "growth":
-                    self.assumptions["terminal_growth"] = val2
-                elif variable2 == "margin":
-                    self.assumptions["ebitda_margin"] = [val2] * len(orig_margin)
+                    # Update second variable
+                    if variable2 == "wacc":
+                        self.wacc_components["wacc"] = val2
+                    elif variable2 == "growth":
+                        self.assumptions["terminal_growth"] = val2
+                    elif variable2 == "margin":
+                        self.assumptions["ebitda_margin"] = [val2] * len(orig_margin)
 
-                # Recalculate
-                self.project_cash_flows()
-                valuation = self.calculate_enterprise_value()
-                results[i, j] = valuation["enterprise_value"]
-
-        # Restore original values
-        self.wacc_components["wacc"] = orig_wacc
-        self.assumptions["terminal_growth"] = orig_growth
-        self.assumptions["ebitda_margin"] = orig_margin
+                    # Recalculate
+                    self.project_cash_flows()
+                    valuation = self.calculate_enterprise_value()
+                    results[i, j] = valuation["enterprise_value"]
+        finally:
+            # Restore original values and results (also if a scenario raises)
+            self.wacc_components["wacc"] = orig_wacc
+            self.assumptions["terminal_growth"] = orig_growth
+            self.assumptions["ebitda_margin"] = orig_margin
+            self.projections = orig_projections
+            self.valuation_results = orig_results
 
         return results
 
@@ -463,7 +469,9 @@ def calculate_beta(stock_returns: list[float], market_returns: list[float]) -> f
         Beta coefficient
     """
     covariance = np.cov(stock_returns, market_returns)[0, 1]
-    market_variance = np.var(market_returns)
+    # np.cov uses the sample estimator (ddof=1); the variance must match, or
+    # beta comes out n/(n-1) times too high.
+    market_variance = np.var(market_returns, ddof=1)
     beta = covariance / market_variance if market_variance != 0 else 1.0
     return beta
 
