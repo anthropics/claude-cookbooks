@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import re
 import subprocess
@@ -368,6 +369,42 @@ def get_notebook_kernel_info(notebook: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _matches_pattern_parts(parts: tuple[str, ...], pattern: tuple[str, ...]) -> bool:
+    """Match path parts against pattern parts, with ** spanning directories."""
+    if not pattern:
+        return not parts
+    if pattern[0] == "**":
+        return any(
+            _matches_pattern_parts(parts[i:], pattern[1:]) for i in range(len(parts) + 1)
+        )
+    if not parts:
+        return False
+    return fnmatch.fnmatchcase(parts[0], pattern[0]) and _matches_pattern_parts(
+        parts[1:], pattern[1:]
+    )
+
+
+def _is_excluded(rel_path: Path, pattern: str) -> bool:
+    """Check an exclude pattern against a path relative to the search root.
+
+    Patterns are anchored at the root, so third_party/* excludes the whole
+    third_party tree at the root but not a third_party directory nested
+    elsewhere. A pattern that matches a parent directory excludes everything
+    under it. A pattern without a slash matches any path component.
+    """
+    normalized = pattern.strip("/")
+    if normalized.startswith("./"):
+        normalized = normalized[2:]
+    if not normalized:
+        return False
+    if "/" not in normalized:
+        return any(fnmatch.fnmatchcase(part, normalized) for part in rel_path.parts)
+    pattern_parts = tuple(normalized.split("/"))
+    candidates = [rel_path.parts]
+    candidates += [rel_path.parts[:i] for i in range(1, len(rel_path.parts))]
+    return any(_matches_pattern_parts(parts, pattern_parts) for parts in candidates)
+
+
 def find_all_notebooks(root_dir: Path, exclude_patterns: list[str] | None = None) -> list[Path]:
     """
     Find all notebooks in a directory.
@@ -387,12 +424,12 @@ def find_all_notebooks(root_dir: Path, exclude_patterns: list[str] | None = None
         if ".ipynb_checkpoints" in str(nb_path):
             continue
 
-        # Check exclude patterns
-        excluded = False
-        for pattern in exclude_patterns:
-            if nb_path.match(pattern):
-                excluded = True
-                break
+        # Check exclude patterns against the path relative to the root
+        try:
+            rel_path = nb_path.relative_to(root_dir)
+        except ValueError:
+            rel_path = nb_path
+        excluded = any(_is_excluded(rel_path, pattern) for pattern in exclude_patterns)
 
         if not excluded:
             notebooks.append(nb_path)
