@@ -48,6 +48,18 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+
+def _contains(actual: Any, value: Any) -> bool:
+    if isinstance(actual, str):
+        if not isinstance(value, str):
+            # Ill-typed literal (e.g. contains 1800 on a text field).
+            # Raise TypeError so _eval maps it to UNKNOWN, like the other
+            # type mismatches, instead of crashing on value.lower().
+            raise TypeError(f"contains on a string field needs a string value, got {value!r}")
+        return value.lower() in actual.lower()
+    return value in actual
+
+
 OPS = {
     "eq": lambda a, v: a == v,
     "neq": lambda a, v: a != v,
@@ -57,10 +69,8 @@ OPS = {
     "lte": lambda a, v: a <= v,
     "in": lambda a, v: a in v,
     "not_in": lambda a, v: a not in v,
-    "contains": lambda a, v: (v.lower() in a.lower()) if isinstance(a, str) else (v in a),
-    "not_contains": lambda a, v: (
-        (v.lower() not in a.lower()) if isinstance(a, str) else (v not in a)
-    ),
+    "contains": _contains,
+    "not_contains": lambda a, v: not _contains(a, v),
     "regex": lambda a, v: re.search(v, str(a), re.IGNORECASE) is not None,
     "exists": lambda a, v: True,  # handled specially below; only reached when a is not None
 }
@@ -251,8 +261,12 @@ def _check_condition(cond: Any, props: dict, path: str, problems: list[str]) -> 
     val = cond.get("value")
     if op in NUMERIC_OPS and not types & {"number", "integer"}:
         problems.append(f"{path}: op {op!r} needs a numeric field, {name!r} is {ftype}")
+    if op in NUMERIC_OPS and (isinstance(val, bool) or not isinstance(val, (int, float))):
+        problems.append(f"{path}: op {op!r} needs a numeric value, got {val!r}")
     if op in LIST_OPS and not isinstance(val, list):
         problems.append(f"{path}: op {op!r} needs a list value")
+    if op in ("contains", "not_contains") and "string" in types and not isinstance(val, str):
+        problems.append(f"{path}: op {op!r} on string field {name!r} needs a string value")
     if "enum" in spec and op in ("eq", "neq") and val not in spec["enum"]:
         problems.append(f"{path}: {val!r} not in enum for {name!r}: {spec['enum']}")
     if "enum" in spec and op in LIST_OPS and isinstance(val, list):
@@ -260,10 +274,13 @@ def _check_condition(cond: Any, props: dict, path: str, problems: list[str]) -> 
         if bad:
             problems.append(f"{path}: {bad!r} not in enum for {name!r}: {spec['enum']}")
     if op == "regex":
-        try:
-            re.compile(str(val))
-        except re.error as e:
-            problems.append(f"{path}: invalid regex {val!r}: {e}")
+        if not isinstance(val, str):
+            problems.append(f"{path}: op 'regex' needs a string value, got {val!r}")
+        else:
+            try:
+                re.compile(val)
+            except re.error as e:
+                problems.append(f"{path}: invalid regex {val!r}: {e}")
 
 
 def validate_document(
