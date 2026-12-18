@@ -125,6 +125,22 @@ def is_pinned_legacy_notebook(notebook_path: Path) -> bool:
     return rel in PINNED_LEGACY_NOTEBOOKS
 
 
+def format_issue_details(details: object) -> str:
+    """Render issue details as text.
+
+    Most issues store a plain string, but superseded and retired model
+    issues store a dict with current and suggested model IDs.
+    """
+    if isinstance(details, dict):
+        current = details.get("current")
+        suggested = details.get("suggested")
+        if current and suggested:
+            return f"{current} → {suggested}"
+        if current:
+            return str(current)
+    return str(details)
+
+
 class NotebookValidator:
     """Validates Jupyter notebooks for common issues."""
 
@@ -413,7 +429,8 @@ Overall: {passing}/{total} notebooks passing ({percentage:.1f}%)
         if error_issues:
             dashboard += f"\n🟠 Errors ({len(error_issues)})\n"
             for path, issue in error_issues[:5]:
-                dashboard += f"  • {Path(path).name}: {issue.get('details', issue['type'])[:50]}\n"
+                details = format_issue_details(issue.get("details", issue["type"]))
+                dashboard += f"  • {Path(path).name}: {details[:50]}\n"
             if len(error_issues) > 5:
                 dashboard += f"  ... and {len(error_issues) - 5} more\n"
 
@@ -520,8 +537,8 @@ Overall: {passing}/{total} notebooks passing ({percentage:.1f}%)
             for path, issues in list(error_dict.items())[:10]:
                 markdown += f"- [ ] `{path}`\n"
                 for issue in issues:
-                    details = issue.get("details", "")
-                    if isinstance(details, str) and len(details) > 100:
+                    details = format_issue_details(issue.get("details", ""))
+                    if len(details) > 100:
                         details = details[:100] + "..."
                     markdown += f"  - {details}\n"
                 markdown += "\n"
