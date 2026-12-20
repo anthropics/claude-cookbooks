@@ -1,10 +1,11 @@
 """Statistics, tables, and charts for the latency cookbook's logged sweep. No API calls.
 
-results/sweep.jsonl and results/race.jsonl hold one line per task attempt that counts. In each file every setting ran
-the same tasks in the same rounds, so each comparison is made inside a round and then combined over the rounds."""
+results/sweep.jsonl and results/race.jsonl hold one line per task attempt that counts. Comparisons pair tasks within
+each round and then combine rounds. Some settings in sweep.jsonl lack individual task runs."""
 
 import json
 import re
+import warnings
 from dataclasses import dataclass, fields
 
 import matplotlib.pyplot as plt
@@ -210,6 +211,7 @@ class Sweep:
             for ids in filter(len, strata):
                 np.add.at(draw, ids[rng.integers(0, len(ids), len(ids))], 1)
         self._memo = {}
+        self._checked_pairs = set()
 
     def pick(self, **want):
         """The settings whose fields match, as in pick(model=OPUS, effort="low")"""
@@ -257,10 +259,55 @@ class Sweep:
         """stat() on the tasks as they are, averaged over the rounds"""
         return float(self.stat(cfg, metric, **only)[:, 0].mean())
 
+    def _check_pair(self, cfg, base):
+        # A table compares the same pair on several metrics. Check it just once.
+        pair = frozenset((cfg, base))
+        if pair in self._checked_pairs:
+            return
+
+        gaps = []
+        for rnd in self.rounds:
+            tasks = {}
+            for setting in (cfg, base):
+                if (setting, rnd) not in self.rows:
+                    raise ValueError(f"{setting.name} has no tasks in round {rnd}")
+                tasks[setting] = {r["task"]: r for r in self.rows[setting, rnd]}
+
+            a, b = tasks[cfg], tasks[base]
+            shared = a.keys() & b.keys()
+            if not shared:
+                raise ValueError(f"{cfg.name} and {base.name} share no tasks in round {rnd}")
+            for task in shared:
+                for field in ("cluster", "type", "level"):
+                    if a[task][field] != b[task][field]:
+                        raise ValueError(
+                            f"{cfg.name} and {base.name} disagree on {field} "
+                            f"for task {task} in round {rnd}"
+                        )
+            for setting, missing in ((cfg, b.keys() - a.keys()), (base, a.keys() - b.keys())):
+                if missing:
+                    example = min(missing, key=str)
+                    gaps.append(
+                        f"{setting.name} missing {len(missing)} in round {rnd} (e.g. {example})"
+                    )
+
+        if gaps:
+            # Keep the published sweep reproducible without silently treating it as paired.
+            warnings.warn(
+                "Incomplete task pairing: "
+                + "; ".join(gaps)
+                + ". Each setting uses its available tasks. Differences may reflect task mix.",
+                stacklevel=3,
+            )
+        self._checked_pairs.add(pair)
+
     def versus(self, cfg, base, metric="p50"):
         """cfg against base. Seconds, counts, and dollars give a ratio, the geometric mean of the rounds' ratios. It is
         "cut" or "raised" when its 95% interval excludes 1 and every round falls on that side, given at least three
-        rounds. metric="correct" gives a difference in points, judged on its interval alone"""
+        rounds. metric="correct" gives a difference in points, judged on its interval alone.
+        Warns once per pair about partial task overlap. Missing rounds, disjoint task sets and
+        conflicting task metadata cannot be paired and raise ValueError."""
+        self._check_pair(cfg, base)
         a, b = self.stat(cfg, metric), self.stat(base, metric)
         if metric == "correct":
             each, null = 100 * (a - b), 0
