@@ -55,7 +55,7 @@ def test_pairing_ignores_row_order(tmp_path):
 
 def test_partial_pairing_warns_once_and_preserves_estimate(tmp_path):
     runs = sweep(tmp_path, [row("A", "fast"), row("A", "slow"), row("B", "fast")])
-    with pytest.warns(UserWarning, match=r"B missing 1 in round 1 .*slow"):
+    with pytest.warns(UserWarning, match=r"B missing 1/2 tasks \(50\.0%\) in round 1 .*slow"):
         assert runs.versus(B, A, "correct").change == 50
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -78,4 +78,18 @@ def test_missing_round(tmp_path):
 def test_disjoint_tasks(tmp_path):
     runs = sweep(tmp_path, [row("A", "fast"), row("B", "slow")])
     with pytest.raises(ValueError, match="share no tasks in round 1"):
+        runs.versus(A, B)
+
+
+def test_conflicting_task_metadata_names_first_task(tmp_path):
+    runs = sweep(
+        tmp_path,
+        [
+            row("A", "z"),
+            row("A", "a"),
+            row("B", "z") | {"cluster": "other"},
+            row("B", "a") | {"cluster": "other"},
+        ],
+    )
+    with pytest.raises(ValueError, match="cluster for task a in round 1"):
         runs.versus(A, B)

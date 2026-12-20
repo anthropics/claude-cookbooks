@@ -277,18 +277,20 @@ class Sweep:
             shared = a.keys() & b.keys()
             if not shared:
                 raise ValueError(f"{cfg.name} and {base.name} share no tasks in round {rnd}")
-            for task in shared:
+            for task in sorted(shared, key=str):
                 for field in ("cluster", "type", "level"):
                     if a[task][field] != b[task][field]:
                         raise ValueError(
                             f"{cfg.name} and {base.name} disagree on {field} "
                             f"for task {task} in round {rnd}"
                         )
+            expected = len(a.keys() | b.keys())
             for setting, missing in ((cfg, b.keys() - a.keys()), (base, a.keys() - b.keys())):
                 if missing:
                     example = min(missing, key=str)
                     gaps.append(
-                        f"{setting.name} missing {len(missing)} in round {rnd} (e.g. {example})"
+                        f"{setting.name} missing {len(missing)}/{expected} tasks "
+                        f"({len(missing) / expected:.1%}) in round {rnd} (e.g. {example})"
                     )
 
         if gaps:
