@@ -11,24 +11,41 @@ if sys.platform == "win32":
     sys.stderr.reconfigure(encoding="utf-8")
 
 
-def validate_notebook(path: Path) -> list:
+def validate_notebook(path: Path) -> list[str]:
     """Validate a single notebook."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            nb = json.load(f)
+    except json.JSONDecodeError as exc:
+        return [f"Invalid JSON: {exc}"]
+    except (OSError, UnicodeDecodeError) as exc:
+        return [f"Cannot read notebook: {exc}"]
+
+    if not isinstance(nb, dict) or not isinstance(nb.get("cells"), list):
+        return ["Expected a notebook with a list of cells"]
+
     issues = []
-
-    with open(path, encoding="utf-8") as f:
-        nb = json.load(f)
-
-    # Check for empty cells
     for i, cell in enumerate(nb["cells"]):
+        if not isinstance(cell, dict) or not isinstance(cell.get("cell_type"), str):
+            issues.append(f"Cell {i}: Expected an object with a cell_type")
+            continue
+
         if not cell.get("source"):
             issues.append(f"Cell {i}: Empty cell found")
 
-    # Check for error outputs
-    for i, cell in enumerate(nb["cells"]):
-        if cell["cell_type"] == "code":
-            for output in cell.get("outputs", []):
-                if output.get("output_type") == "error":
-                    issues.append(f"Cell {i}: Contains error output")
+        if cell["cell_type"] != "code":
+            continue
+
+        outputs = cell.get("outputs", [])
+        if not isinstance(outputs, list):
+            issues.append(f"Cell {i}: Expected a list of outputs")
+            continue
+
+        for j, output in enumerate(outputs):
+            if not isinstance(output, dict):
+                issues.append(f"Cell {i}, output {j}: Expected an object")
+            elif output.get("output_type") == "error":
+                issues.append(f"Cell {i}: Contains error output")
 
     return issues
 
