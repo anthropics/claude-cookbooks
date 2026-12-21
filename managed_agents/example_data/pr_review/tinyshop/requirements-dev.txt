@@ -1,2 +1,0 @@
-pytest==9.2.0
-playwright==1.63.0  # the page tests
