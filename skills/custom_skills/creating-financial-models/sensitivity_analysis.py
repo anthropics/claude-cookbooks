@@ -104,16 +104,17 @@ class SensitivityAnalyzer:
         """
         results = np.zeros((len(var1_range), len(var2_range)))
 
-        for i, val1 in enumerate(var1_range):
-            for j, val2 in enumerate(var2_range):
-                # Update both variables
-                model_update_func(val1, val2)
+        try:
+            for i, val1 in enumerate(var1_range):
+                for j, val2 in enumerate(var2_range):
+                    # Update both variables
+                    model_update_func(val1, val2)
 
-                # Calculate output
-                results[i, j] = output_func()
-
-        # Reset to base
-        model_update_func(var1_base, var2_base)
+                    # Calculate output
+                    results[i, j] = output_func()
+        finally:
+            # Restore the model even if an update or calculation fails.
+            model_update_func(var1_base, var2_base)
 
         # Create DataFrame
         df = pd.DataFrame(
