@@ -173,3 +173,9 @@ capabilities/content_moderation/evaluation/results.json
 # the repo root (a kernel started there).
 /demo_repo/
 /claude_agent_sdk/scheduled_repository_reviewer/demo_repo/
+
+# self_improving_harness: folders and traces written on each run
+/patterns/agents/self_improving_harness/harness_v0/
+/patterns/agents/self_improving_harness/loop_*/
+/patterns/agents/self_improving_harness/no_feedback/
+/patterns/agents/self_improving_harness/traces_v0.json

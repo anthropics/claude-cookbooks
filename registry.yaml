@@ -1037,3 +1037,14 @@
   categories:
   - Claude Managed Agents
   - Agent Patterns
+- title: Build a self-improving harness from human feedback
+  description: Turn the corrections people make to an agent's work into tested fixes to its
+    prompt, memory and tools, with a critic, an editor and a gate on held-out tasks.
+  path: patterns/agents/self_improving_harness/self_improving_harness.ipynb
+  authors:
+  - kobro-ant
+  - anmoltukrel-dev-ant
+  date: '2026-12-18'
+  categories:
+  - Agent Patterns
+  - Evals
