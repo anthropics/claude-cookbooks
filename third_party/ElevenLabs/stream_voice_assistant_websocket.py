@@ -93,11 +93,10 @@ class AudioQueue:
         8192  # Minimum buffer size before playback starts (prevents initial crackling)
     )
     BUFFER_CLEANUP_THRESHOLD = 100000  # Bytes before buffer cleanup to prevent memory growth
-    REMAINING_BYTES_THRESHOLD = 1000  # Bytes to consider playback effectively done
 
     def __init__(self):
         self.buffer = bytearray()
-        self.buffer_lock = threading.Lock()
+        self.buffer_condition = threading.Condition()
         self.playing = False
         self.stream = None
         self.first_audio_played = False
@@ -131,7 +130,7 @@ class AudioQueue:
             else:
                 samples = samples.reshape((-1, 1))
 
-            with self.buffer_lock:
+            with self.buffer_condition:
                 self.buffer.extend(samples.tobytes())
 
             # Start playback after pre-buffering
@@ -147,7 +146,6 @@ class AudioQueue:
 
     def start_playback(self):
         """Start the audio output stream."""
-        self.playing = True
 
         def callback(outdata, frames, _time_info, _status):
             """Called by sounddevice to fill output buffer."""
@@ -157,7 +155,7 @@ class AudioQueue:
 
             bytes_needed = frames * self.channels * 4
 
-            with self.buffer_lock:
+            with self.buffer_condition:
                 bytes_available = len(self.buffer) - self.read_position
                 bytes_to_read = min(bytes_needed, bytes_available)
 
@@ -170,6 +168,8 @@ class AudioQueue:
                     if self.read_position > self.BUFFER_CLEANUP_THRESHOLD:
                         self.buffer = self.buffer[self.read_position :]
                         self.read_position = 0
+                    if bytes_to_read == bytes_available:
+                        self.buffer_condition.notify_all()
                 else:
                     data = b""
 
@@ -193,21 +193,23 @@ class AudioQueue:
             blocksize=2048,
         )
         self.stream.start()
+        self.playing = True
 
     def wait_until_done(self):
-        """Block until all buffered audio finishes playing."""
-        while True:
-            with self.buffer_lock:
-                remaining = len(self.buffer) - self.read_position
-            if remaining < self.REMAINING_BYTES_THRESHOLD:
-                break
-            time.sleep(0.1)
+        """Drain the last audio after the producer has finished adding chunks."""
+        if not self.playing:
+            with self.buffer_condition:
+                if self.read_position == len(self.buffer):
+                    return
+            # No more chunks are coming to bring a short reply up to the prebuffer size.
+            self.start_playback()
 
-        time.sleep(0.5)
+        with self.buffer_condition:
+            self.buffer_condition.wait_for(lambda: self.read_position == len(self.buffer))
 
-        if self.stream:
-            self.stream.stop()
-            self.stream.close()
+        # The callback has consumed all PCM; stop() plays out any pending device buffers.
+        self.stream.stop()
+        self.stream.close()
         self.playing = False
 
 
