@@ -4,7 +4,7 @@
         <response>11614.72</response>
     </task>
     <task>
-        <prompt>A projectile is launched at a 45-degree angle with an initial velocity of 50 m/s. Calculate the total distance (in meters) it has traveled from the launch point after 2 seconds, assuming g=9.8 m/s². Round to 2 decimal places.</prompt>
+        <prompt>A projectile is launched at a 45-degree angle with an initial velocity of 50 m/s. Calculate the straight-line distance (in meters) from the launch point to the projectile's position after 2 seconds, assuming g=9.8 m/s². Round to 2 decimal places.</prompt>
         <response>87.25</response>
     </task>
     <task>
