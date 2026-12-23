@@ -204,7 +204,7 @@ def main() -> None:
             {"name": "risk", "weight": 0.10},
         ]
     elif args.input:
-        with open(args.input) as f:
+        with open(args.input, encoding="utf-8") as f:
             data = json.load(f)
             options = data["options"]
             criteria = data["criteria"]
