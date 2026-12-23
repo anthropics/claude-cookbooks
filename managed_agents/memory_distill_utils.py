@@ -18,7 +18,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import anthropic
 
@@ -2544,7 +2544,7 @@ def as_datetime(value):
 def slugs_for(path):
     """The slugs a memory file answers to: its file name without .md, and its whole path with the folders joined
     by hyphens (tidewick/overview.md answers to "overview" and to "tidewick-overview")."""
-    p = Path(path).with_suffix("")
+    p = PurePosixPath(path).with_suffix("")
     parts = [x for x in p.parts if x not in ("/", "")]
     return {p.name, "-".join(parts)}
 
