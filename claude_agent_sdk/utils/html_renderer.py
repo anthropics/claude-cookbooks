@@ -484,6 +484,34 @@ def _extract_model_from_messages(messages: list[Any]) -> str | None:
     return None
 
 
+def total_tokens(msg: Any) -> int:
+    """
+    Add up every token behind a ResultMessage, including cached input.
+
+    `model_usage` covers the same work as `total_cost_usd`. `usage` leaves out
+    subagents, so it is only used when `model_usage` is missing.
+
+    Args:
+        msg: A ResultMessage from the Claude Agent SDK
+
+    Returns:
+        Total of uncached input, cache writes, cache reads and output
+    """
+    model_usage = getattr(msg, "model_usage", None)
+    if model_usage:
+        fields = ("inputTokens", "cacheCreationInputTokens", "cacheReadInputTokens", "outputTokens")
+        return sum(usage.get(field) or 0 for usage in model_usage.values() for field in fields)
+
+    usage = getattr(msg, "usage", None) or {}
+    fields = (
+        "input_tokens",
+        "cache_creation_input_tokens",
+        "cache_read_input_tokens",
+        "output_tokens",
+    )
+    return sum(usage.get(field) or 0 for field in fields)
+
+
 def _format_tool_badge(tool_name: str, tool_input: dict | None = None) -> str:
     """Format a tool call as an HTML badge."""
     info = tool_name
@@ -583,8 +611,8 @@ def visualize_conversation_html(messages: list[Any]) -> None:
                 stats.append(
                     f'<span class="stat-item"><span class="stat-label">Turns:</span> {msg.num_turns}</span>'
                 )
-            if hasattr(msg, "usage") and msg.usage:
-                total = msg.usage.get("input_tokens", 0) + msg.usage.get("output_tokens", 0)
+            total = total_tokens(msg)
+            if total:
                 stats.append(
                     f'<span class="stat-item"><span class="stat-label">Tokens:</span> {total:,}</span>'
                 )

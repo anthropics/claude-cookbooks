@@ -30,7 +30,7 @@ Example usage::
 
 from typing import Any
 
-from utils.html_renderer import display_agent_response, visualize_conversation_html
+from utils.html_renderer import display_agent_response, total_tokens, visualize_conversation_html
 
 __all__ = [
     "display_agent_response",
@@ -502,14 +502,10 @@ def visualize_conversation(messages: list[Any]) -> None:
             if num_turns:
                 stats_parts.append(f"Turns: {num_turns}")
 
-            # Extract token usage (note: this is cumulative across all turns)
-            input_tokens = 0
-            output_tokens = 0
-            if hasattr(msg, "usage") and msg.usage:
-                input_tokens = msg.usage.get("input_tokens", 0)
-                output_tokens = msg.usage.get("output_tokens", 0)
-                total_tokens = input_tokens + output_tokens
-                stats_parts.append(f"Tokens: {total_tokens:,}")
+            # Show tokens (covers the same work as the cost below)
+            tokens = total_tokens(msg)
+            if tokens:
+                stats_parts.append(f"Tokens: {tokens:,}")
 
             # Show cost (use reported cost from SDK - it's authoritative)
             reported_cost = getattr(msg, "total_cost_usd", None)
