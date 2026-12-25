@@ -1037,3 +1037,16 @@
   categories:
   - Claude Managed Agents
   - Agent Patterns
+- title: 'From thumbs-down to enforced rule: a feedback loop for Claude agents'
+  description: Capture user feedback on agent tool calls, generalize it into a
+    candidate guardrail rule, shadow-test it against history, and promote it to
+    enforcement only when precision clears a threshold. Includes a deterministic
+    allow/warn/block gate and an eval set.
+  path: tool_use/feedback_to_enforced_rule.ipynb
+  authors:
+  - IgorGanapolsky
+  date: '2026-12-25'
+  categories:
+  - Tools
+  - Agent Patterns
+  - Evals
