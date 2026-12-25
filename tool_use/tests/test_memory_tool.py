@@ -4,10 +4,12 @@ Unit tests for the memory tool handler.
 Tests security validation, command execution, and error handling.
 """
 
+import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from memory_tool import MemoryToolHandler
 
@@ -264,6 +266,74 @@ class TestMemoryToolHandler(unittest.TestCase):
         )
         self.assertIn("error", result)
         self.assertIn("invalid", result["error"].lower())
+
+    # Failed Write and Permission Tests
+
+    def test_failed_write_keeps_old_content(self):
+        """A write that fails must leave the old content, and no other file."""
+        notes = self.handler.memory_root / "notes.md"
+        text = "\ud800"  # valid in a JSON string, but it can't be encoded as UTF-8
+        for params in (
+            {"command": "create", "file_text": text},
+            {"command": "str_replace", "old_str": "old", "new_str": text},
+            {"command": "insert", "insert_line": 0, "insert_text": text},
+        ):
+            with self.subTest(command=params["command"]):
+                notes.write_text("old notes\n")
+                result = self.handler.execute(path="/memories/notes.md", **params)
+                self.assertIn("surrogates not allowed", result["error"])
+                self.assertEqual(notes.read_text(), "old notes\n")
+                self.assertEqual(list(self.handler.memory_root.iterdir()), [notes])
+
+    def test_unfinished_write_is_not_listed(self):
+        """The temporary file must not show up in a listing, nor stay behind."""
+        listings = []
+
+        def failing_replace(*args):
+            listings.append(self.handler.execute(command="view", path="/memories"))
+            raise OSError("injected failure")
+
+        with patch.object(Path, "replace", failing_replace):
+            result = self.handler.execute(
+                command="create", path="/memories/notes.md", file_text="new notes"
+            )
+        self.assertIn("injected failure", result["error"])
+        self.assertEqual(listings, [{"success": "Directory: /memories\n(empty)"}])
+        self.assertEqual(list(self.handler.memory_root.iterdir()), [])
+
+    def test_write_keeps_permissions(self):
+        """A new file gets the usual permissions, and an edited file keeps its own."""
+        usual = Path(self.test_dir) / "usual.md"
+        usual.write_text("notes")
+        notes = self.handler.memory_root / "notes.md"
+        self.handler.execute(command="create", path="/memories/notes.md", file_text="notes")
+        self.assertEqual(notes.stat().st_mode, usual.stat().st_mode)
+
+        notes.chmod(0o640)
+        mode = notes.stat().st_mode
+        for params in (
+            {"command": "create", "file_text": "new notes"},
+            {"command": "str_replace", "old_str": "new", "new_str": "newer"},
+            {"command": "insert", "insert_line": 0, "insert_text": "title"},
+        ):
+            with self.subTest(command=params["command"]):
+                result = self.handler.execute(path="/memories/notes.md", **params)
+                self.assertIn("success", result)
+                self.assertEqual(notes.stat().st_mode, mode)
+        self.assertEqual(notes.read_text(), "title\nnewer notes\n")
+
+    def test_read_only_file_is_not_replaced(self):
+        """A file that can't be written must not be replaced either."""
+        notes = self.handler.memory_root / "notes.md"
+        notes.write_text("old notes\n")
+        notes.chmod(0o400)
+        if os.access(notes, os.W_OK):
+            self.skipTest("this user can write to read-only files")
+        result = self.handler.execute(
+            command="create", path="/memories/notes.md", file_text="new notes"
+        )
+        self.assertIn("Permission denied", result["error"])
+        self.assertEqual(notes.read_text(), "old notes\n")
 
     # Delete Command Tests
 

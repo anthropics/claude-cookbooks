@@ -6,6 +6,7 @@ with path validation, error handling, and comprehensive security measures.
 """
 
 import shutil
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -171,6 +172,21 @@ class MemoryToolHandler:
         else:
             return {"error": f"Path not found: {path}"}
 
+    def _write_file(self, full_path: Path, text: str) -> None:
+        """Write a file in one step, so that a failed write leaves the old content in place."""
+        # The leading dot hides the temporary file from _view
+        tmp_path = full_path.with_name(f".{uuid.uuid4().hex}.tmp")
+        try:
+            with tmp_path.open("x", encoding="utf-8") as tmp_file:
+                if full_path.exists():
+                    # A file that can't be written must not be replaced either
+                    full_path.open("r+").close()
+                    shutil.copymode(full_path, tmp_path)
+                tmp_file.write(text)
+            tmp_path.replace(full_path)
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
     def _create(self, params: dict[str, Any]) -> dict[str, str]:
         """Create or overwrite a file."""
         path = params.get("path")
@@ -193,7 +209,7 @@ class MemoryToolHandler:
             full_path.parent.mkdir(parents=True, exist_ok=True)
 
             # Write the file
-            full_path.write_text(file_text, encoding="utf-8")
+            self._write_file(full_path, file_text)
             return {"success": f"File created successfully at {path}"}
 
         except Exception as e:
@@ -230,7 +246,7 @@ class MemoryToolHandler:
 
             # Perform replacement
             new_content = content.replace(old_str, new_str, 1)
-            full_path.write_text(new_content, encoding="utf-8")
+            self._write_file(full_path, new_content)
 
             return {"success": f"File {path} has been edited successfully"}
 
@@ -265,7 +281,7 @@ class MemoryToolHandler:
             lines.insert(insert_line, insert_text.rstrip("\n"))
 
             # Write back
-            full_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            self._write_file(full_path, "\n".join(lines) + "\n")
 
             return {"success": f"Text inserted at line {insert_line} in {path}"}
 
