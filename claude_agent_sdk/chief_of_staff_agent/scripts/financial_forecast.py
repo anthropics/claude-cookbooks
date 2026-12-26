@@ -56,7 +56,7 @@ def forecast_financials(
         "months_to_profitability": calculate_profitability_date(forecasts["base_case"]),
         "cash_required": calculate_cash_needed(forecasts["base_case"]),
         "break_even_arr": burn_rate * 12,
-        "current_burn_multiple": round(burn_rate / (current_arr / 12), 2),
+        "current_burn_multiple": round(burn_rate / (current_arr / 12), 2) if current_arr else None,
     }
 
     return forecasts
@@ -120,7 +120,8 @@ def main() -> None:
         else:
             print("Profitability: Not in forecast period")
         print(f"Cash Needed: ${metrics['cash_required']:,}")
-        print(f"Burn Multiple: {metrics['current_burn_multiple']}x")
+        multiple = metrics["current_burn_multiple"]
+        print(f"Burn Multiple: {multiple}x" if multiple is not None else "Burn Multiple: N/A")
 
         print()
         print("SCENARIO ANALYSIS:")
@@ -128,8 +129,11 @@ def main() -> None:
         last_base = forecast["base_case"][-1]["arr"]
         last_opt = forecast["optimistic"][-1]["arr"]
         last_pess = forecast["pessimistic"][-1]["arr"]
-        print(f"12-Month ARR: ${last_pess:,} to ${last_opt:,}")
-        print(f"Range: {((last_opt - last_pess) / last_base * 100):.0f}% variance")
+        print(f"{args.months}-Month ARR: ${last_pess:,} to ${last_opt:,}")
+        if last_base:
+            print(f"Range: {((last_opt - last_pess) / last_base * 100):.0f}% variance")
+        else:
+            print("Range: N/A")
 
 
 if __name__ == "__main__":
