@@ -20,7 +20,10 @@ def validate_notebook(path: Path) -> list:
 
     # Check for empty cells
     for i, cell in enumerate(nb["cells"]):
-        if not cell.get("source"):
+        source = cell.get("source") or ""
+        if isinstance(source, list):
+            source = "".join(source)
+        if not source.strip():
             issues.append(f"Cell {i}: Empty cell found")
 
     # Check for error outputs
