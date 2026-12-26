@@ -8,6 +8,7 @@ import re
 from typing import Any
 
 import anthropic
+from defusedxml import ElementTree
 
 # ---------------------------------------------------------------------------
 # Sample questions
@@ -115,13 +116,49 @@ def _first_text(msg: anthropic.types.Message) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _parse_grader_counts(grader_text: str) -> tuple[int, int, int]:
+    """Count expected, correct and extra items. Never score a partial XML parse."""
+    # Allow surrounding prose or Markdown fences. Attribute order, whitespace
+    # and the choice of quotes must not change which verdicts count.
+    blocks = re.findall(r"<evaluation\s*>.*?</evaluation\s*>", grader_text, re.DOTALL)
+    if len(blocks) != 1:
+        raise ValueError("Expected one complete <evaluation> from the grader.")
+    try:
+        evaluation = ElementTree.fromstring(blocks[0])
+    except ElementTree.ParseError as exc:
+        raise ValueError("Invalid XML from the grader.") from exc
+
+    details = evaluation.findall("correctness_details")
+    extras = evaluation.findall("excessive_answers")
+    if len(details) != 1 or len(extras) != 1:
+        raise ValueError(
+            "Expected one correctness_details and one excessive_answers from the grader."
+        )
+    items, extra_items = details[0], extras[0]
+    for section in (items, extra_items):
+        if (section.text or "").strip() or any(
+            row.tag != "item" or len(row) or (row.tail or "").strip() for row in section
+        ):
+            raise ValueError(f"Expected only grader items in {section.tag}.")
+
+    if len(items) == 0 or any(not row.get("answer", "").strip() for row in items):
+        raise ValueError("Missing expected answer in grader output.")
+    verdicts = [row.get("correct") for row in items]
+    if any(value not in {"true", "false"} for value in verdicts):
+        raise ValueError("Expected a true or false verdict on every grader item.")
+    if any(row.attrib for row in extra_items):
+        raise ValueError("Expected grader extras as item text.")
+    n_excess = sum(bool((row.text or "").strip()) for row in extra_items)
+    return len(items), verdicts.count("true"), n_excess
+
+
 def grade_response(
     client: anthropic.Anthropic,
     grader_model: str,
     question: dict[str, str],
     response_text: str,
 ) -> dict[str, Any]:
-    """Score a single response with the F1 grader. Returns precision/recall/F1."""
+    """Score one response. Invalid grader XML raises ValueError instead of contributing a score."""
     extracted = extract_result_tag(response_text) or response_text
     prompt = GRADER_PROMPT_TEMPLATE.format(
         question=question["problem"],
@@ -134,23 +171,15 @@ def grade_response(
         max_tokens=1024,
         messages=[{"role": "user", "content": prompt}],
     )
-    grader_text = _first_text(grader_msg)
-
-    items = re.findall(
-        r'<item\s+answer="([^"]+)"\s+correct="(true|false)"\s*/?>', grader_text
+    grader_text = "".join(
+        block.text for block in grader_msg.content if isinstance(block, anthropic.types.TextBlock)
     )
-    ex_block = re.search(
-        r"<excessive_answers>(.*?)</excessive_answers>", grader_text, re.DOTALL
-    )
-    excessive = re.findall(r"<item>([^<]+)</item>", ex_block.group(1)) if ex_block else []
 
-    n_truth = len(items)
-    n_correct = sum(1 for _, c in items if c == "true")
-    n_excess = len(excessive)
+    n_truth, n_correct, n_excess = _parse_grader_counts(grader_text)
     submitted = n_correct + n_excess
 
     precision = n_correct / submitted if submitted else 0.0
-    recall = n_correct / n_truth if n_truth else (1.0 if submitted == 0 else 0.0)
+    recall = n_correct / n_truth
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
 
     return {

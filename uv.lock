@@ -123,6 +123,7 @@ source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
     { name = "claude-agent-sdk" },
+    { name = "defusedxml" },
     { name = "ipykernel" },
     { name = "jupyter" },
     { name = "matplotlib" },
@@ -155,6 +156,7 @@ dev = [
 requires-dist = [
     { name = "anthropic", specifier = ">=2.0.0" },
     { name = "claude-agent-sdk", specifier = ">=0.2.192" },
+    { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "ipykernel", specifier = ">=7.1.0" },
     { name = "jupyter", specifier = ">=1.1.1" },
     { name = "matplotlib", specifier = ">=3.10.8" },
