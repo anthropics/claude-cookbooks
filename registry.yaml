@@ -1037,3 +1037,12 @@
   categories:
   - Claude Managed Agents
   - Agent Patterns
+- title: Read the battle.training ladder over MCP and summarise it with Claude
+  description: Connect to the public battle.training MCP endpoint with a standard-library, read-only client, build a ladder/cups/live digest, and summarise the untrusted server text with Claude.
+  path: third_party/BattleTraining/battle_training_ladder_digest.ipynb
+  authors:
+  - ArdenLLC
+  date: '2026-12-28'
+  categories:
+  - Tools
+  - Integrations
