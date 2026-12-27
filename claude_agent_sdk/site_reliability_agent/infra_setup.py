@@ -32,12 +32,13 @@ for d in ["config", "services", "scripts", "hooks", "postmortems"]:
 #   - prometheus:         Scrapes metrics from api-server every 5 seconds
 #   - grafana:            Optional dashboard UI (accessible at localhost:3000)
 
+# Keep these files ASCII: write_text() does not use UTF-8 on Windows, but Docker Compose needs it.
 Path("config/docker-compose.yml").write_text("""\
 services:
   # PostgreSQL Database
   postgres:
     image: postgres:15-alpine
-    environment:  # Demo only — change for any non-local deployment
+    environment:  # Demo only - change for any non-local deployment
       POSTGRES_USER: demo
       POSTGRES_PASSWORD: demo
       POSTGRES_DB: demo
@@ -123,7 +124,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      # Demo only — change for any non-local deployment
+      # Demo only - change for any non-local deployment
       - GF_SECURITY_ADMIN_PASSWORD=demo
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
@@ -153,7 +154,7 @@ Path("config/api-server.env").write_text("""\
 DB_POOL_SIZE=20
 DB_POOL_TIMEOUT=2
 
-# Database connection — demo only, change for any non-local deployment
+# Database connection - demo only, change for any non-local deployment
 DB_HOST=postgres
 DB_PORT=5432
 DB_NAME=demo
@@ -173,7 +174,7 @@ Path("config/api-server.env.backup").write_text("""\
 DB_POOL_SIZE=20
 DB_POOL_TIMEOUT=2
 
-# Database connection — demo only, change for any non-local deployment
+# Database connection - demo only, change for any non-local deployment
 DB_HOST=postgres
 DB_PORT=5432
 DB_NAME=demo
