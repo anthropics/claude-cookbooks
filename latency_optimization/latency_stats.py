@@ -88,7 +88,7 @@ def table(rows):
     rows = _text(rows)
     lines = [
         [f"<th>{k}</th>" for k in rows[0]],
-        *([f"<td>{v}</td>" for v in r.values()] for r in rows),
+        *([f"<td>{r[k]}</td>" for k in rows[0]] for r in rows),
     ]
     html = "<table>" + "".join(f"<tr>{''.join(line)}</tr>" for line in lines) + "</table>"
     untagged = [{k: re.sub(r"</?\w+>", "", v) for k, v in r.items()} for r in rows]
