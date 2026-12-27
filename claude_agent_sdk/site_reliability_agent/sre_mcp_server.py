@@ -2535,7 +2535,7 @@ async def write_postmortem(
     if action_items:
         content += f"## Action Items\n\n{action_items}\n\n"
 
-    with open(filepath, "w") as f:
+    with open(filepath, "w", encoding="utf-8") as f:
         f.write(content)
 
     return {
@@ -2690,15 +2690,10 @@ async def handle_request(request: dict[str, Any]) -> None:
 
 async def main():
     """Main event loop - read JSON-RPC requests from stdin."""
-    # Disable buffering for stdin
-    loop = asyncio.get_running_loop()
-    reader = asyncio.StreamReader()
-    protocol = asyncio.StreamReaderProtocol(reader)
-    await loop.connect_read_pipe(lambda: protocol, sys.stdin)
-
     while True:
         try:
-            line = await reader.readline()
+            # Read in a thread: asyncio cannot read stdin when it is a pipe on Windows
+            line = await asyncio.to_thread(sys.stdin.buffer.readline)
             if not line:
                 break
 
