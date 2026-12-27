@@ -267,8 +267,32 @@ def validate_notebook_structure(path: Path) -> NotebookValidationResult:
         result.add_error(f"File not found: {path}")
         return result
 
+    # Check the basic notebook shape before parsing. The quick validator should
+    # reject the same missing or invalid cells as TestNotebookStructure.
+    if not isinstance(notebook, dict):
+        result.add_error("Notebook must be a JSON object")
+        return result
+
+    cells = notebook.get("cells")
+    if not isinstance(cells, list):
+        result.add_error("Notebook cells must be a list")
+        return result
+    if not cells:
+        result.add_error("Notebook has no cells")
+        return result
+
+    for i, cell in enumerate(cells):
+        if not isinstance(cell, dict):
+            result.add_error(f"Cell {i}: Must be a JSON object")
+        elif cell.get("cell_type") not in ("code", "markdown", "raw"):
+            result.add_error(f"Cell {i}: Invalid cell type")
+    if not result.is_valid:
+        return result
+
     # Parse cells
     result.cells = parse_notebook_cells(notebook)
+    if not any(cell.cell_type == "code" for cell in result.cells):
+        result.add_error("Notebook has no code cells")
 
     # Run validations
     for issue in validate_cell_execution_order(result.cells):
