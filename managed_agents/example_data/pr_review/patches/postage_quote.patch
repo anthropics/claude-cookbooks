@@ -1,0 +1,149 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tinyshop <tinyshop@example.com>
+Date: Thu, 1 Jan 2026 00:00:00 +0000
+Subject: [PATCH] Order page: get a shipping quote
+
+Customers asked what postage would cost before paying. The order section now has a Ship to list (the Netherlands, Belgium, Germany, France or the United States), boxes for fragile and cold handling, and a button that shows the postage and insurance for the order as it stands. Any change to the order clears the quote, so an old price never stays on screen.
+---
+ README.md                  |  4 ++++
+ tests/test_web.py          | 21 +++++++++++++++++++++
+ tests/test_web_server.py   |  6 ++++++
+ tinyshop/static/app.js     | 14 +++++++++++++-
+ tinyshop/static/index.html | 14 ++++++++++++++
+ 5 files changed, 58 insertions(+), 1 deletion(-)
+
+diff --git a/README.md b/README.md
+index 7382dd7..3d1e3cd 100644
+--- a/README.md
++++ b/README.md
+@@ -5,3 +5,7 @@ Everything lives in memory in `tinyshop.store.Store`, which can be saved to JSON
+ `tinyshop.app.build_shop()` wires the parts together and `tinyshop.api.handle()` is the way in.
+ 
+ The rules the code must keep are in `RULES.md`.
++
++## Shipping quotes
++
++A shipping quote on the page is for the order as it stands. Any change to the order clears it.
+diff --git a/tests/test_web.py b/tests/test_web.py
+index beb4a5f..e3c9b5f 100644
+--- a/tests/test_web.py
++++ b/tests/test_web.py
+@@ -35,6 +35,27 @@ def test_a_refused_line_leaves_the_order_as_it_was(page, live_shop):
+     assert live_shop.shop.store.orders["o009"].coupon_code is None
+ 
+ 
++def test_shipping_quote_for_two_mugs_to_belgium(page):
++    page.get_by_role("button", name="Start a new order").click()
++    page.get_by_label("Product", exact=True).select_option("mug")
++    page.get_by_label("Quantity").fill("2")
++    page.get_by_role("button", name="Add to order").click()
++    page.get_by_label("Ship to").select_option("BE")
++    page.get_by_role("button", name="Quote postage").click()
++    expect(page.locator("#quote")).to_have_text("Postage €18.00, insurance €0.36.")
++    page.get_by_role("button", name="Add to order").click()
++    page.wait_for_selector("body[aria-busy=false]")
++    expect(page.locator("#quote")).to_have_text("")
++
++
++def test_a_kettle_ships_at_half_price_at_home(page):
++    page.get_by_role("button", name="Start a new order").click()
++    page.get_by_label("Product", exact=True).select_option("kettle")
++    page.get_by_role("button", name="Add to order").click()
++    page.get_by_role("button", name="Quote postage").click()
++    expect(page.locator("#quote")).to_have_text("Postage €4.50, insurance €0.84.")
++
++
+ def test_a_double_click_starts_one_order(page, live_shop):
+     page.get_by_role("button", name="Start a new order").dblclick()
+     expect(page.get_by_text("Order o009 is open.")).to_be_visible()
+diff --git a/tests/test_web_server.py b/tests/test_web_server.py
+index 5a5b351..66ceebb 100644
+--- a/tests/test_web_server.py
++++ b/tests/test_web_server.py
+@@ -37,6 +37,12 @@ def test_status_codes(live_shop):
+     assert live_shop.shop.store.metrics["internal_errors"] == 0
+ 
+ 
++def test_shipping_quote_with_handling(live_shop):
++    params = {"order_id": "o005", "country": "de", "flags": ["cold"]}
++    assert post(live_shop.url, "shipping_quote", params) == (200, {"postage_cents": 1200, "insurance_cents": 120})
++    assert post(live_shop.url, "shipping_quote", {**params, "flags": ["wet"]})[0] == 400
++
++
+ def test_order_summary(live_shop):
+     status, body = post(live_shop.url, "order", {"order_id": "o005"})
+     assert status == 200
+diff --git a/tinyshop/static/app.js b/tinyshop/static/app.js
+index f66c10b..ca455dd 100644
+--- a/tinyshop/static/app.js
++++ b/tinyshop/static/app.js
+@@ -47,6 +47,7 @@ async function act(button, work) {
+   button.disabled = true;
+   document.body.setAttribute("aria-busy", "true");
+   say("");
++  $("quote").textContent = "";  // a quote is for the order as it was; any change clears it
+   try {
+     await work();
+   } catch (error) {
+@@ -82,7 +83,7 @@ function drawOrder(order) {
+       cell(row, euros(cents), true);
+     }
+   }
+-  for (const id of ["add-line", "coupon-form"]) {
++  for (const id of ["add-line", "coupon-form", "quote-form"]) {
+     for (const control of $(id).elements) control.disabled = !open;
+   }
+   $("pay").disabled = !open;
+@@ -145,6 +146,7 @@ async function signIn(user) {
+   const me = await call("whoami");
+   $("staff").hidden = !me.staff;
+   $("export-out").textContent = "";
++  $("quote").textContent = "";
+   await refresh();
+ }
+ 
+@@ -163,6 +165,16 @@ $("coupon-form").onsubmit = (event) => {
+     $("coupon").value = "";
+   });
+ };
++$("quote-form").onsubmit = (event) => {
++  event.preventDefault();
++  act(event.submitter, async () => {
++    const flags = ["fragile", "cold"].filter((flag) => $(flag).checked).join(",");
++    const quote = await call("shipping_quote", {
++      order_id: state.order.order_id, country: $("country").value, flags,
++    });
++    $("quote").textContent = `Postage ${euros(quote.postage_cents)}, insurance ${euros(quote.insurance_cents)}.`;
++  });
++};
+ $("pay").onclick = () => act($("pay"), async () => {
+   const paid = await call("pay", { order_id: state.order.order_id });
+   say(`Paid ${euros(paid.total_cents)} for ${paid.order_id}.`);
+diff --git a/tinyshop/static/index.html b/tinyshop/static/index.html
+index 5c5451e..2f0a560 100644
+--- a/tinyshop/static/index.html
++++ b/tinyshop/static/index.html
+@@ -44,6 +44,20 @@
+     <label for="coupon">Coupon code</label> <input id="coupon">
+     <button>Apply coupon</button>
+   </form>
++  <form id="quote-form">
++    <label for="country">Ship to</label>
++    <select id="country">
++      <option value="NL">Netherlands</option>
++      <option value="BE">Belgium</option>
++      <option value="DE">Germany</option>
++      <option value="FR">France</option>
++      <option value="US">United States</option>
++    </select>
++    <input id="fragile" type="checkbox"> <label for="fragile">Fragile</label>
++    <input id="cold" type="checkbox"> <label for="cold">Keep cold</label>
++    <button>Quote postage</button>
++  </form>
++  <p id="quote" aria-live="polite"></p>
+   <div class="row"><button id="pay">Pay</button> <button id="cancel">Cancel order</button></div>
+ </section>
+ 
+-- 
+2.55.0
+
