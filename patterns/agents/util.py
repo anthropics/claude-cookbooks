@@ -1,9 +1,6 @@
-import os
 import re
 
 from anthropic import Anthropic
-
-client = Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
 
 def llm_call(prompt: str, system_prompt: str = "", model="claude-sonnet-5-5") -> str:
@@ -18,7 +15,7 @@ def llm_call(prompt: str, system_prompt: str = "", model="claude-sonnet-5-5") ->
     Returns:
         str: The response from the language model.
     """
-    client = Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+    client = Anthropic()
     messages = [{"role": "user", "content": prompt}]
     response = client.messages.create(
         model=model,
