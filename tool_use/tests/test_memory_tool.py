@@ -5,11 +5,18 @@ Tests security validation, command execution, and error handling.
 """
 
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from memory_tool import MemoryToolHandler
+try:
+    from tool_use.memory_tool import MemoryToolHandler
+except ImportError:
+    tool_use_dir = str(Path(__file__).resolve().parent.parent)
+    if tool_use_dir not in sys.path:
+        sys.path.insert(0, tool_use_dir)
+    from memory_tool import MemoryToolHandler
 
 
 class TestMemoryToolHandler(unittest.TestCase):
