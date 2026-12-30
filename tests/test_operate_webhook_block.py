@@ -176,6 +176,19 @@ def test_repeated_delivery_is_ignored(server):
     assert server.calls == [("finalize_run",)]
 
 
+@pytest.mark.parametrize("reason", ["end_turn", "retries_exhausted"])
+def test_two_deliveries_act_once_on_the_same_idle(server, reason):
+    decide = server.call_tool("decide")
+    server.idle("requires_action", [decide])
+    assert server.deliver("whe_1") == 200
+    server.add("session.status_running")
+    server.idle(reason)
+    # whe_2 belongs to an earlier idle, but is handled after the session stopped.
+    assert [server.deliver("whe_2"), server.deliver("whe_3")] == [200, 200]
+    assert len(server.calls) == 2
+    assert server.calls[0] == ("record_decision", decide)
+
+
 def test_failed_delivery_is_handled_when_retried(server):
     server.idle("end_turn")
     finalize, failures = server.ns["finalize_run"], [RuntimeError("database down")]
