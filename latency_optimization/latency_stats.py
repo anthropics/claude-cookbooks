@@ -220,14 +220,19 @@ class Sweep:
         visible token, or a field to average ("correct", "usd", "calls", "output_tokens").
         only: keep some tasks, as in type="quote" or level=sweep.hardest.
         Returns an array of shape (rounds, 1 + redraws), with the tasks as they are in column 0"""
+        return self._stat(cfg, metric, only, self.draws)
+
+    def _stat(self, cfg, metric, only, draws):
         only = {f: v if isinstance(v, tuple) else (v,) for f, v in only.items()}
         memo = (cfg, metric, tuple(sorted(only.items())))
-        if memo not in self._memo:
+        # Full results include the observed column. Upgrade a cached point estimate only
+        # when a comparison needs the redraws as well.
+        if memo not in self._memo or self._memo[memo].shape[1] < len(draws):
             out = []
             for rnd in self.rounds:
                 rows = [r for r in self.rows[(cfg, rnd)] if all(r[f] in v for f, v in only.items())]
                 assert rows, f"no task of {cfg.name} in round {rnd} matches {only}"
-                w = self.draws[:, [r["group"] for r in rows]]
+                w = draws[:, [r["group"] for r in rows]]
                 level = np.array([r["level"] for r in rows])
                 # Each level keeps its share of the weight, whatever was redrawn or left out
                 for lv in np.unique(level):
@@ -255,7 +260,10 @@ class Sweep:
 
     def value(self, cfg, metric, **only):
         """stat() on the tasks as they are, averaged over the rounds"""
-        return float(self.stat(cfg, metric, **only)[:, 0].mean())
+        # A percentile only needs the observed weights. Keep the full matrix for means:
+        # a single-row dot product can round differently at the accuracy threshold.
+        draws = self.draws[:1] if _wait(metric) else self.draws
+        return float(self._stat(cfg, metric, only, draws)[:, 0].mean())
 
     def versus(self, cfg, base, metric="p50"):
         """cfg against base. Seconds, counts, and dollars give a ratio, the geometric mean of the rounds' ratios. It is
