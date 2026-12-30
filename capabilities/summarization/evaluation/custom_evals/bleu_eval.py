@@ -3,33 +3,40 @@ from typing import Any
 import nltk
 import numpy as np
 from nltk.tokenize import word_tokenize
-from nltk.translate.bleu_score import sentence_bleu
+from nltk.translate.bleu_score import SmoothingFunction, sentence_bleu
 
-# Download required NLTK data
+# NLTK 3.8.2+ moved the tables word_tokenize loads from "punkt" to "punkt_tab";
+# with only "punkt" installed, word_tokenize raises LookupError on current NLTK.
+# Download both so tokenization works on current and older versions.
 nltk.download("punkt", quiet=True)
+nltk.download("punkt_tab", quiet=True)
 
 
 def nltk_bleu_eval(output, ground_truth) -> float:
     """
-    Calculate BLEU score using NLTK and evaluate against a threshold.
+    Calculate a BLEU score for a summary against a reference summary.
 
     Args:
-    output (str): The output to evaluate.
-    ground_truth (str): The ground_truth output.
-    threshold (float): The threshold for the BLEU score (default: 0.5).
+        output (str): The generated summary to evaluate.
+        ground_truth (str): The reference summary.
 
     Returns:
-    tuple: (float, bool) - The BLEU score and whether it passes the threshold.
+        float: The BLEU score in the range [0, 1].
     """
     # Tokenize the summaries
     output_tokens = word_tokenize(output.lower())
     ground_truth_tokens = word_tokenize(ground_truth.lower())
 
     try:
-        # Calculate BLEU score
-        # Note: sentence_bleu expects a list of references, so we wrap reference_tokens in a list
+        # sentence_bleu expects a list of references, so we wrap the reference tokens in a list.
+        # Without smoothing, BLEU collapses to 0 whenever any n-gram order has no overlap (the
+        # geometric mean hits log(0)) -- common for short summaries that paraphrase the reference.
+        # SmoothingFunction().method1 adds a small count to those orders so the score stays graded.
         bleu_score = sentence_bleu(
-            [ground_truth_tokens], output_tokens, weights=(0.25, 0.25, 0.25, 0.25)
+            [ground_truth_tokens],
+            output_tokens,
+            weights=(0.25, 0.25, 0.25, 0.25),
+            smoothing_function=SmoothingFunction().method1,
         )
 
         # Ensure bleu_score is a float
@@ -46,7 +53,6 @@ def nltk_bleu_eval(output, ground_truth) -> float:
         print(f"Error calculating BLEU score: {e}. Defaulting to 0.")
         bleu_score_float = 0.0
 
-    # Return both the BLEU score and whether it passes the threshold
     return bleu_score_float
 
 
