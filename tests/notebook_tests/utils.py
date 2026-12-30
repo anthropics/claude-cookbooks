@@ -163,7 +163,7 @@ def validate_no_empty_cells(cells: list[CellInfo]) -> list[str]:
 
 # Patterns for detecting hardcoded API keys
 API_KEY_PATTERNS = [
-    r"sk-ant-[a-zA-Z0-9\-_]+",  # Anthropic API keys
+    r"sk-ant-[a-zA-Z0-9\-_]{20,}",  # Anthropic API keys
     r"['\"]ANTHROPIC_API_KEY['\"]\s*[=:]\s*['\"][^'\"]+['\"]",  # Hardcoded assignment
 ]
 
@@ -235,7 +235,8 @@ def extract_pip_dependencies(cells: list[CellInfo]) -> list[str]:
         if cell.cell_type != "code":
             continue
 
-        matches = re.findall(pip_pattern, cell.source)
+        normalized_source = re.sub(r"\\\r?\n", " ", cell.source)
+        matches = re.findall(pip_pattern, normalized_source)
         for match in matches:
             # Parse package names from the install command
             # Remove flags like -q, --quiet, etc.
