@@ -40,6 +40,10 @@ from tests.notebook_tests.utils import find_all_notebooks, validate_notebook_str
 
 console = Console()
 
+# Tox environments in tox.ini that have a corresponding `*-single` variant
+# whose command already includes `--notebook {posargs}`.
+TOX_SINGLE_ENVS = frozenset({"structure", "execution"})
+
 
 def list_notebooks(directory: str | None = None) -> None:
     """List all notebooks in the project."""
@@ -204,36 +208,42 @@ def main() -> int:
             return 1
 
     # Build pytest arguments
-    pytest_args = list(args.extra_args)
-
-    if args.notebook:
-        pytest_args.extend(["--notebook", args.notebook])
+    base_pytest_args = list(args.extra_args)
 
     if args.dir:
-        pytest_args.extend(["--notebook-dir", args.dir])
+        base_pytest_args.extend(["--notebook-dir", args.dir])
 
     if args.execute:
-        pytest_args.append("--execute-notebooks")
-        pytest_args.extend(["--notebook-timeout", str(args.timeout)])
+        base_pytest_args.append("--execute-notebooks")
+        base_pytest_args.extend(["--notebook-timeout", str(args.timeout)])
 
     if args.registry_only:
-        pytest_args.append("--registry-only")
+        base_pytest_args.append("--registry-only")
 
     if args.skip_third_party:
-        pytest_args.append("--skip-third-party")
+        base_pytest_args.append("--skip-third-party")
+
+    pytest_args = list(base_pytest_args)
+    if args.notebook:
+        pytest_args.extend(["--notebook", args.notebook])
 
     # Run with tox or directly
     if args.tox:
         tox_env = args.tox_env
         if args.execute:
             tox_env = "execution"
-        if args.notebook:
+        if args.notebook and tox_env in TOX_SINGLE_ENVS:
             tox_env = f"{tox_env}-single"
 
+        # tox.ini's *-single envs already include `--notebook {posargs}`,
+        # so pass the notebook path first without duplicating `--notebook`.
+        if args.notebook and tox_env in {f"{e}-single" for e in TOX_SINGLE_ENVS}:
+            tox_posargs = [args.notebook, *base_pytest_args]
+        else:
+            tox_posargs = pytest_args
+
         # Pass extra args to tox
-        tox_extra = []
-        if pytest_args:
-            tox_extra = ["--"] + pytest_args
+        tox_extra = ["--", *tox_posargs] if tox_posargs else []
 
         return run_tox(tox_env, tox_extra)
     else:
