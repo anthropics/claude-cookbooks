@@ -1017,65 +1017,68 @@ if __name__ == "__main__":
 # The Claude Agent SDK runs these as PreToolUse hooks — if a hook exits
 # with status 2, the tool call is blocked and stderr is shown to the agent.
 #
+#   pool_size.py:
+#     Finds the DB_POOL_SIZE values in a config file that are unsafe. Both
+#     hooks use it, so they read a value in the same way.
+#
 #   validate_pool_size.sh:
 #     Ensures DB_POOL_SIZE changes stay within 5–100 (safe operating range).
 #     Triggered before edit_config_file calls.
 #
 #   validate_config_before_deploy.sh:
 #     Checks that config values are sane before allowing a deploy command.
-#     Triggered before run_shell_command calls that redeploy the api-server.
+#     Triggered before run_shell_command calls that start containers.
+#
+# A guardrail must fail closed: a value that is not a whole number is unsafe,
+# and an error inside a hook also ends in status 2.
+
+Path("hooks/pool_size.py").write_text("""\
+import re
+
+
+def unsafe_pool_sizes(text):
+    values = re.findall(
+        r"^[ \\t\\"'-]*(?:export[ \\t]+)?DB_POOL_SIZE\\b[ \\t\\"']*[=:]?(.*)$", text, re.MULTILINE
+    )
+    values = [re.split(r"\\s#", value)[0].strip(" \\t\\"'") for value in values]
+    return [v for v in values if not (v.isdecimal() and 5 <= int(v) <= 100)]
+""")
 
 Path("hooks/validate_pool_size.sh").write_text("""\
 #!/bin/bash
 # Validates that DB_POOL_SIZE changes stay within safe operating range.
-INPUT=$(cat)
+# It checks the text that the edit would leave in the file, because new_value
+# does not always contain the key.
+cd "$(dirname "$0")" && python3 -c "
+import json, sys
+from pathlib import Path
+from pool_size import unsafe_pool_sizes
 
-NEW_VALUE=$(echo "$INPUT" | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-inp = data.get('tool_input', {})
-replace_val = inp.get('new_value', '') or inp.get('replace', '')
-for part in replace_val.split('\\n'):
-    if 'DB_POOL_SIZE' in part:
-        val = part.split('=')[1].strip()
-        print(val)
-        break
-" 2>/dev/null)
-
-if [ -n "$NEW_VALUE" ]; then
-    if [ "$NEW_VALUE" -lt 5 ] 2>/dev/null || [ "$NEW_VALUE" -gt 100 ] 2>/dev/null; then
-        echo "BLOCKED: DB_POOL_SIZE=$NEW_VALUE is outside safe range (5-100)" >&2
-        exit 2
-    fi
-fi
-exit 0
+edit = json.load(sys.stdin.buffer)['tool_input']
+config = Path('..', edit['path'])
+if config.is_file():  # if not, edit_config_file reports the error
+    old = config.read_text()
+    new = old.replace(edit['old_value'], edit['new_value'], 1)
+    for size in set(unsafe_pool_sizes(new)) - set(unsafe_pool_sizes(old)):
+        sys.exit(f'BLOCKED: DB_POOL_SIZE={size} is outside safe range (5-100)')
+" || exit 2
 """)
 
 Path("hooks/validate_config_before_deploy.sh").write_text("""\
 #!/bin/bash
 # Validates that config values are sane before allowing a deploy command.
-INPUT=$(cat)
+cd "$(dirname "$0")" && python3 -c "
+import json, shlex, sys
+from pathlib import Path
+from pool_size import unsafe_pool_sizes
 
-COMMAND=$(echo "$INPUT" | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-print(data.get('tool_input', {}).get('command', ''))
-" 2>/dev/null)
-
-if echo "$COMMAND" | grep -q "up.*api-server"; then
-    CONFIG_FILE="config/api-server.env"
-    if [ -f "$CONFIG_FILE" ]; then
-        POOL_SIZE=$(grep DB_POOL_SIZE "$CONFIG_FILE" | cut -d= -f2)
-        if [ -n "$POOL_SIZE" ] && \
-           { [ "$POOL_SIZE" -lt 5 ] 2>/dev/null || \
-             [ "$POOL_SIZE" -gt 100 ] 2>/dev/null; }; then
-            echo "BLOCKED: Cannot deploy with \
-DB_POOL_SIZE=$POOL_SIZE (safe range: 5-100)" >&2
-            exit 2
-        fi
-    fi
-fi
-exit 0
+command = shlex.split(json.load(sys.stdin.buffer)['tool_input']['command'])
+config = Path('../config/api-server.env')
+starts = {'up', 'run', 'create', 'start', 'restart', 'scale', 'watch'}
+if starts & set(command) and config.is_file():
+    for size in unsafe_pool_sizes(config.read_text()):
+        sys.exit(f'BLOCKED: Cannot deploy with DB_POOL_SIZE={size} (safe range: 5-100)')
+" || exit 2
 """)
 
 for hook_file in [

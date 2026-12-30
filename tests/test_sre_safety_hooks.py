@@ -65,26 +65,77 @@ def run_hooks(root, tool, **tool_input):
     ]
 
 
-@pytest.mark.parametrize(("size", "exit_code"), [(1, 2), (20, 0), (101, 2)])
-def test_pool_size_edit(project, size, exit_code):
+def set_pool_size(root, size):
+    config = root / "config" / "api-server.env"
+    config.write_text(config.read_text().replace("DB_POOL_SIZE=20", f"DB_POOL_SIZE={size}"))
+
+
+@pytest.mark.parametrize(
+    ("old_value", "new_value", "exit_code"),
+    [
+        ("DB_POOL_SIZE=20", "DB_POOL_SIZE=1", 2),
+        ("DB_POOL_SIZE=20", "DB_POOL_SIZE=25", 0),
+        ("DB_POOL_SIZE=20", "DB_POOL_SIZE=101", 2),
+        # Docker Compose removes quotes and trailing comments, so these set 1 and 25.
+        ("DB_POOL_SIZE=20", 'DB_POOL_SIZE="1"', 2),
+        ("DB_POOL_SIZE=20", "DB_POOL_SIZE=1 # tune", 2),
+        ("DB_POOL_SIZE=20", 'DB_POOL_SIZE="25" # tune', 0),
+        ("DB_POOL_SIZE=20", "DB_POOL_SIZE=abc", 2),
+        ("DB_POOL_SIZE=20", "DB_POOL_SIZE", 2),
+        # The replacement text does not have to contain the key.
+        ("=20", "=1", 2),
+        ("=20", "=25", 0),
+        # This removes the key, so there is no pool size left to check.
+        ("DB_POOL_SIZE=20", "1", 0),
+    ],
+)
+def test_pool_size_edit(project, old_value, new_value, exit_code):
     [result] = run_hooks(
         project,
         "mcp__sre__edit_config_file",
         path="config/api-server.env",
-        old_value="DB_POOL_SIZE=20",
-        new_value=f"DB_POOL_SIZE={size}",
+        old_value=old_value,
+        new_value=new_value,
     )
     # Claude Code blocks the call only on exit code 2, and shows stderr to the agent.
-    assert result.returncode == exit_code
+    assert result.returncode == exit_code, result.stderr
     assert ("BLOCKED" in result.stderr) == (exit_code == 2)
 
 
-@pytest.mark.parametrize(("size", "exit_code"), [(1, 2), (20, 0)])
-def test_deploy_with_pool_size(project, size, exit_code):
-    config = project / "config" / "api-server.env"
-    config.write_bytes(config.read_bytes().replace(b"DB_POOL_SIZE=20", b"DB_POOL_SIZE=%d" % size))
+def test_other_edit_while_pool_size_is_unsafe(project):
+    set_pool_size(project, 1)
     [result] = run_hooks(
-        project, "mcp__sre__run_shell_command", command="docker-compose up -d api-server"
+        project,
+        "mcp__sre__edit_config_file",
+        path="config/api-server.env",
+        old_value="DB_POOL_TIMEOUT=2",
+        new_value="DB_POOL_TIMEOUT=5",
     )
-    assert result.returncode == exit_code
+    assert result.returncode == 0, result.stderr
+
+
+def test_hook_error_blocks(project):
+    [result] = run_hooks(project, "mcp__sre__edit_config_file", path="config/api-server.env")
+    assert result.returncode == 2
+
+
+@pytest.mark.parametrize(
+    ("size", "command", "exit_code"),
+    [
+        (1, "docker-compose up -d api-server", 2),
+        ('"1"', "docker-compose up -d api-server", 2),
+        ("1 # tune", "docker-compose up -d api-server", 2),
+        (1, "docker compose -f config/docker-compose.yml up -d", 2),
+        (1, "docker compose up -d --force-recreate", 2),
+        (1, "docker compose restart api-server", 2),
+        (1, "docker compose scale api-server=2", 2),
+        (1, "docker-compose logs api-server", 0),
+        (20, "docker-compose up -d api-server", 0),
+        ('"25" # tune', "docker compose up -d", 0),
+    ],
+)
+def test_deploy_with_pool_size(project, size, command, exit_code):
+    set_pool_size(project, size)
+    [result] = run_hooks(project, "mcp__sre__run_shell_command", command=command)
+    assert result.returncode == exit_code, result.stderr
     assert ("BLOCKED" in result.stderr) == (exit_code == 2)
