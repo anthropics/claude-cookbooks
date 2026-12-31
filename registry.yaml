@@ -538,6 +538,15 @@
   date: '2025-08-18'
   categories:
   - Observability
+- title: Measuring sub-agent contributions with Shapley values
+  description: Measure marginal contributions of collaborating agents using a deterministic outcome rubric, exact Shapley values, leave-one-out ablations, and sampled permutations.
+  path: patterns/agents/subagent_contribution_attribution.ipynb
+  authors:
+  - ProMBZ
+  date: '2026-12-31'
+  categories:
+  - Agent Patterns
+  - Evals
 - title: Basic workflows
   description: Three simple multi-LLM workflow patterns trading cost or latency for
     improved performance.
