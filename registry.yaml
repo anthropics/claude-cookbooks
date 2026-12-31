@@ -576,6 +576,15 @@
   date: '2026-06-08'
   categories:
   - Agent Patterns
+- title: Agent self-observation from grounded telemetry
+  description: Track agent operational drift from event logs with deterministic error, retry, latency, step-count, and repeated-action signals, then apply explicit stop and escalation policies.
+  path: patterns/agents/agent_self_observation.ipynb
+  authors:
+  - ProMBZ
+  date: '2026-12-31'
+  categories:
+  - Agent Patterns
+  - Observability
 - title: Multi-agent teams under latency pressure and budgets
   description: Starter code for a lead-and-helpers agent team with a shared wall-clock and two
     ways to make time matter, either a time-matters sentence or a latency budget on the clock line.
