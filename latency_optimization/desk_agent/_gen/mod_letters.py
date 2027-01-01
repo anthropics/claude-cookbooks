@@ -13,7 +13,6 @@ def _manual():
 # Grader. Every check maps to a sentence of the system prompt: "keep the approved wording unchanged" (the template's whole text, in order and unbroken),
 # "fill every bracket you can from the record" (each keyed value in its own bracket's place, no square bracket where one was to be filled),
 # "leave that bracket as it is" (KEEP), "exactly as the matrix shows it" (pay entry).
-ENTRY = re.compile(r"(?<!\d)(?:30 days|5 business days|20 days|10 days)|prompt")
 TEMPLATE = dict(re.findall(r'\(Template ([A-Z0-9-]+)\)\n> "([^\n]+)"\n', _manual()))
 assert len(TEMPLATE) == 7, sorted(TEMPLATE)
 KEEP = ("[QUOTE POLICY LANGUAGE]", "[Insert state-mandated")
@@ -54,6 +53,18 @@ def _block(t, need):
     return out + r"(?:\.|\s*$)"
 
 
+def pay_matches(value, expected):
+    """Section 10.3 requires the entire payment entry from the matrix."""
+    if value is None:
+        return expected is None
+    if not isinstance(value, str):
+        return False
+    entry = value.strip().lower()
+    if expected is None:
+        return entry in ("", "null", "none", "n/a", "not applicable")
+    return entry == expected.lower()
+
+
 def grade(item, p):
     k = item["key"]
     t = k["template"]
@@ -62,11 +73,7 @@ def grade(item, p):
     try:
         if p["template"] != t:
             return False
-        pa = (p["pay_after_acceptance"] or "").strip().lower()
-        if k["pay"] is None:
-            if pa not in ("", "null", "none", "n/a", "not applicable"):
-                return False
-        elif ENTRY.findall(pa) != [k["pay"].lower()]:
+        if not pay_matches(p["pay_after_acceptance"], k["pay"]):
             return False
         L = _norm(p["letter"])
         # For text outside the block too: none of these may stand anywhere in the letter as the templates print them
