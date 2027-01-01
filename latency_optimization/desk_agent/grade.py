@@ -76,12 +76,7 @@ def grade(item, recorded):
         else:
             out["correct"] = bool(_A.grade(g, a))
             out["template_ok"] = a.get("template") == k["template"]
-            pa = (a.get("pay_after_acceptance") or "").strip().lower()
-            out["pay_ok"] = (
-                (pa in ("", "null", "none", "n/a", "not applicable"))
-                if k["pay"] is None
-                else (_A.ENTRY.findall(pa) == [k["pay"].lower()])
-            )
+            out["pay_ok"] = _A.pay_matches(a["pay_after_acceptance"], k["pay"])
     except Exception:  # noqa: S110 (an answer of the wrong shape keeps the failing marks set above)
         pass
     return out
